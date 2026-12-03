@@ -1,0 +1,427 @@
+import React, { useState } from 'react';
+import { useCrm } from '../context/CrmContext';
+import { PageId } from '../types';
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Globe,
+  MapPin,
+  ShieldCheck,
+  Video,
+} from 'lucide-react';
+
+interface BookConsultationViewProps {
+  onNavigate: (page: PageId) => void;
+  onOpenContact?: (prefillNote?: string) => void;
+}
+
+const TIMEZONES = [
+  { label: 'India Standard Time (IST, GMT+5:30)', value: 'IST (GMT+5:30)', country: 'India' },
+  { label: 'US Eastern Time (EST, GMT-5)', value: 'EST (GMT-5)', country: 'USA' },
+  { label: 'US Pacific Time (PST, GMT-8)', value: 'PST (GMT-8)', country: 'USA' },
+  { label: 'United Kingdom (GMT / BST)', value: 'GMT/BST', country: 'UK' },
+  { label: 'UAE & Gulf Standard (GST, GMT+4)', value: 'GST (GMT+4)', country: 'UAE' },
+  { label: 'Canada Eastern (EST, GMT-5)', value: 'Canada EST', country: 'Canada' },
+  { label: 'Australian Eastern (AEST, GMT+10)', value: 'AEST (GMT+10)', country: 'Australia' },
+];
+
+const TIME_SLOTS = [
+  '10:00 AM',
+  '11:30 AM',
+  '02:00 PM',
+  '03:30 PM',
+  '05:00 PM',
+  '06:30 PM',
+  '08:00 PM (US/UK friendly)',
+];
+
+export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNavigate }) => {
+  const { bookMeeting } = useCrm();
+
+  const [clientName, setClientName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [country, setCountry] = useState('India');
+  const [timezone, setTimezone] = useState(TIMEZONES[0].value);
+  const [date, setDate] = useState(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[1]);
+  const [serviceInterested, setServiceInterested] = useState('Strategy & Growth Advisory');
+  const [meetingType, setMeetingType] = useState<'Video Call (Google Meet)' | 'Phone Call' | 'In-Person Consultation'>('Video Call (Google Meet)');
+  const [notes, setNotes] = useState('');
+
+  const [isBooked, setIsBooked] = useState(false);
+  const [bookedMeetingCode, setBookedMeetingCode] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientName.trim() || !email.trim()) {
+      alert('Please provide your name and work email.');
+      return;
+    }
+
+    const meeting = bookMeeting({
+      clientName,
+      companyName: companyName || `${clientName}'s Organization`,
+      email,
+      phone,
+      country,
+      timezone,
+      date,
+      timeSlot,
+      serviceInterested,
+      meetingType,
+      notes,
+      status: 'Confirmed',
+    });
+
+    setBookedMeetingCode(`BRF-${Math.floor(100000 + Math.random() * 900000)}`);
+    setIsBooked(true);
+  };
+
+  if (isBooked) {
+    return (
+      <div className="w-full bg-[#08090C] py-24 min-h-[80vh] flex items-center justify-center px-6">
+        <div className="bg-[#171A20] border border-[#C7A45A]/50 rounded-2xl p-8 sm:p-12 max-w-xl w-full text-center space-y-6 shadow-2xl">
+          <div className="w-16 h-16 rounded-full bg-[#081D3A] border border-[#C7A45A] flex items-center justify-center text-[#C7A45A] mx-auto">
+            <CheckCircle2 size={32} />
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-[#C7A45A]">
+              BRIEFING CONFIRMED // CALENDAR SYNCED
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+              Consultation Scheduled
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-md mx-auto">
+              Thank you, {clientName}. Your discovery session with our senior advisory partners has been reserved. 
+              A Google Meet invitation has been generated.
+            </p>
+          </div>
+
+          <div className="p-4 bg-[#08090C] rounded-xl border border-[#303744] text-xs text-left space-y-2 font-mono">
+            <div className="flex justify-between text-slate-400">
+              <span>Confirmation Ref:</span>
+              <span className="text-[#C7A45A] font-bold">{bookedMeetingCode}</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Date & Slot:</span>
+              <span className="text-white">{date} @ {timeSlot}</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Timezone:</span>
+              <span className="text-white">{timezone}</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Format:</span>
+              <span className="text-white">{meetingType}</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Participant:</span>
+              <span className="text-white">{email}</span>
+            </div>
+          </div>
+
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              onClick={() => onNavigate('home')}
+              className="w-full sm:w-auto px-6 py-2.5 text-xs font-semibold uppercase tracking-wider bg-[#171A20] hover:bg-[#303744] text-white border border-[#303744] rounded-lg transition-colors cursor-pointer"
+            >
+              Return to Homepage
+            </button>
+            <button
+              onClick={() => {
+                setIsBooked(false);
+                setClientName('');
+                setEmail('');
+                setNotes('');
+              }}
+              className="w-full sm:w-auto px-6 py-2.5 text-xs font-semibold uppercase tracking-wider bg-[#C7A45A] hover:bg-[#d5b367] text-[#08090C] rounded-lg transition-colors cursor-pointer"
+            >
+              Schedule Another
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full bg-[#08090C] min-h-screen">
+      {/* Hero Header */}
+      <section className="py-20 md:py-28 border-b border-[#303744]/40 atlas-grid-bg relative overflow-hidden">
+        <div className="max-w-7xl mx-auto px-6 relative z-10">
+          <div className="max-w-3xl space-y-6">
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-[#C7A45A] flex items-center gap-2">
+              <Calendar size={14} />
+              <span>EXECUTIVE DISCOVERY SESSIONS</span>
+            </div>
+
+            <h1 className="text-4xl sm:text-6xl font-extrabold text-white tracking-tight leading-[1.08] text-balance">
+              Book a strategic <span className="text-[#C7A45A]">consultation.</span>
+            </h1>
+
+            <p className="text-lg sm:text-xl text-slate-300 leading-relaxed">
+              Serving domestic leaders across India and enterprise clients worldwide (USA, UK, UAE, Canada, Australia). 
+              Schedule a focused 45-minute discovery briefing with our managing partners.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Booking Interface */}
+      <section className="py-20 border-b border-[#303744]/40">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+            {/* Left Column: Booking Form */}
+            <div className="lg:col-span-8 bg-[#171A20] border border-[#303744] rounded-2xl p-6 sm:p-10 shadow-2xl">
+              <form onSubmit={handleSubmit} className="space-y-6 text-xs">
+                {/* 1. Timezone & Location Selection */}
+                <div className="border-b border-[#303744]/60 pb-6 space-y-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-300 font-mono flex items-center gap-2">
+                    <Globe size={14} className="text-[#C7A45A]" />
+                    <span>01. Select Your Geographic Time Zone</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Your Operating Timezone *</label>
+                      <select
+                        value={timezone}
+                        onChange={(e) => setTimezone(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      >
+                        {TIMEZONES.map((tz) => (
+                          <option key={tz.value} value={tz.value}>
+                            {tz.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Country of Operation *</label>
+                      <input
+                        type="text"
+                        required
+                        value={country}
+                        onChange={(e) => setCountry(e.target.value)}
+                        placeholder="e.g. India, United States, United Kingdom, UAE"
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Date & Time Selection */}
+                <div className="border-b border-[#303744]/60 pb-6 space-y-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-300 font-mono flex items-center gap-2">
+                    <Clock size={14} className="text-[#C7A45A]" />
+                    <span>02. Choose Consultation Date & Time</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Target Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Preferred Time Window *</label>
+                      <select
+                        value={timeSlot}
+                        onChange={(e) => setTimeSlot(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      >
+                        {TIME_SLOTS.map((ts) => (
+                          <option key={ts} value={ts}>
+                            {ts}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-medium mb-1">Meeting Format</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {(['Video Call (Google Meet)', 'Phone Call', 'In-Person Consultation'] as const).map((fmt) => (
+                        <button
+                          key={fmt}
+                          type="button"
+                          onClick={() => setMeetingType(fmt)}
+                          className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                            meetingType === fmt
+                              ? 'bg-[#123B73] border-[#C7A45A] text-white font-semibold'
+                              : 'bg-[#08090C] border-[#303744] text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {fmt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Executive Contact Details */}
+                <div className="space-y-4">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-300 font-mono flex items-center gap-2">
+                    <Compass size={14} className="text-[#C7A45A]" />
+                    <span>03. Executive & Organization Details</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Full Name *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Vikramaditya Singhania / Sarah Jenkins"
+                        value={clientName}
+                        onChange={(e) => setClientName(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Company / Organization *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Singhania Industrial Holdings"
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Corporate Email *</label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="v.singhania@enterprise.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-medium mb-1">Direct Phone / WhatsApp</label>
+                      <input
+                        type="tel"
+                        placeholder="+91 98200 12345 or +1 (555) 0192"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-medium mb-1">Primary Area of Discussion</label>
+                    <select
+                      value={serviceInterested}
+                      onChange={(e) => setServiceInterested(e.target.value)}
+                      className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                    >
+                      <option value="Strategy & Growth Advisory">01. Strategy & Growth Architecture</option>
+                      <option value="Creativity & Brand Repositioning">02. Creativity & Brand Repositioning</option>
+                      <option value="Digital Transformation & Automation">03. Systems Transformation & AI Automation</option>
+                      <option value="International Market Expansion">04. International Market Expansion (India &rarr; Global)</option>
+                      <option value="General Executive Briefing">05. General Executive Briefing</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-medium mb-1">Strategic Objective / Agenda Notes</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Outline current business challenges, bottlenecks, or expansion targets..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#303744]">
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <ShieldCheck size={14} className="text-[#C7A45A]" />
+                    <span>Protected by mutual corporate confidentiality.</span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full sm:w-auto px-8 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#08090C] bg-[#C7A45A] hover:bg-[#d5b367] transition-all rounded-lg shadow-md cursor-pointer"
+                  >
+                    Confirm Strategic Briefing
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Right Column: Advisory Protocol Details */}
+            <div className="lg:col-span-4 space-y-6">
+              <div className="bg-[#171A20] border border-[#303744] rounded-2xl p-6 sm:p-8 space-y-4 text-xs text-slate-300">
+                <div className="text-[#C7A45A] font-mono uppercase tracking-wider text-[11px]">
+                  WHAT TO EXPECT
+                </div>
+                <h3 className="text-xl font-bold text-white font-heading">
+                  The Discovery Protocol
+                </h3>
+                <p className="leading-relaxed">
+                  Our discovery sessions are conducted by senior partners, not junior sales reps. 
+                  We respect executive time and focus on concrete business leverage.
+                </p>
+
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 size={15} className="text-[#C7A45A] mt-0.5 shrink-0" />
+                    <span>Diagnostic assessment of current operational and market bottlenecks.</span>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 size={15} className="text-[#C7A45A] mt-0.5 shrink-0" />
+                    <span>High-level roadmap review against The Atlas Method.</span>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 size={15} className="text-[#C7A45A] mt-0.5 shrink-0" />
+                    <span>Direct scoping recommendations with transparent fee estimates.</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Office Coordinates */}
+              <div className="bg-[#171A20] border border-[#303744] rounded-2xl p-6 sm:p-8 space-y-3 text-xs text-slate-400 font-mono">
+                <div className="text-white font-bold flex items-center gap-1.5 font-heading text-sm">
+                  <MapPin size={15} className="text-[#C7A45A]" />
+                  <span>Dual Operating Presence</span>
+                </div>
+                <div>
+                  <strong className="text-slate-300 block">India Strategic Practice:</strong>
+                  Nariman Point, Mumbai · LAT 18.9256° N
+                </div>
+                <div>
+                  <strong className="text-slate-300 block">International Advisory:</strong>
+                  Financial District, New York · LAT 40.7128° N
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};

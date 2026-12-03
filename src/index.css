@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --atlas-black: #08090C;
+    --atlas-deep-blue: #081D3A;
+    --atlas-blue: #123B73;
+    --atlas-graphite: #171A20;
+    --atlas-slate: #303744;
+    --atlas-white: #FFFFFF;
+    --atlas-mist: #F3F5F8;
+    --atlas-gold: #C7A45A;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #08090C;
+    color: #F3F5F8;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-heading {
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Subtle architectural grid pattern for The Atlas System */
+.atlas-grid-bg {
+  background-image: 
+    linear-gradient(to right, rgba(48, 55, 68, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(48, 55, 68, 0.12) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.atlas-fine-grid {
+  background-image: 
+    linear-gradient(to right, rgba(199, 164, 90, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(199, 164, 90, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Restrained gold hairline */
+.border-gold-hairline {
+  border-color: rgba(199, 164, 90, 0.28);
+}
+
+.border-slate-hairline {
+  border-color: rgba(48, 55, 68, 0.5);
+}
+
+/* Editorial gradient hairlines & architectural spotlight */
+.atlas-spotlight {
+  background: radial-gradient(60% 50% at 50% 0%, rgba(199, 164, 90, 0.08) 0%, rgba(18, 59, 115, 0.09) 45%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #08090C !important;
+  }
+}
+
