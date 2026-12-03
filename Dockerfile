@@ -1,7 +1,7 @@
 FROM node:22-slim
 WORKDIR /app
 COPY package.json bun.lock* ./
-RUN npm install --no-audit --no-fund
+RUN npm install --no-audit --no-fund --legacy-peer-deps
 COPY . .
 # VITE_ vars are baked into the frontend at build time
 ARG VITE_RAZORPAY_KEY_ID
