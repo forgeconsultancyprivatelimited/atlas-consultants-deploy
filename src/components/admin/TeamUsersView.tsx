@@ -30,6 +30,8 @@ const STAFF_ROLES = [
   'MANAGING_DIRECTOR',
   'CEO',
   'CFO',
+  'CTO',
+  'CHRO',
   'MARKETING_CLIENT',
   'CLIENT',
 ];
