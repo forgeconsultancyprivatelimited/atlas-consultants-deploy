@@ -6,6 +6,8 @@ export type ServerRole =
   | 'MANAGING_DIRECTOR'
   | 'CEO'
   | 'CFO'
+  | 'CTO'
+  | 'CHRO'
   | 'MARKETING_CLIENT'
   | 'ADMIN'
   | 'CLIENT';
@@ -62,6 +64,8 @@ const STAFF_ROLES: ServerRole[] = [
   'MANAGING_DIRECTOR',
   'CEO',
   'CFO',
+  'CTO',
+  'CHRO',
   'MARKETING_CLIENT',
   'ADMIN',
 ];
