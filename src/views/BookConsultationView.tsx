@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useCrm } from '../context/CrmContext';
 import { PageId } from '../types';
+import { submitLeadToServer } from '../lib/submitLead';
 import {
   Calendar,
   CheckCircle2,
@@ -75,6 +76,17 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
       meetingType,
       notes,
       status: 'Confirmed',
+    });
+
+    void submitLeadToServer({
+      companyName: companyName || `${clientName}'s Organization`,
+      contactPerson: clientName,
+      email,
+      phone,
+      country,
+      industry: 'Consultation Inbound',
+      interestedService: serviceInterested,
+      notes: `CONSULTATION BOOKING: ${date} @ ${timeSlot} (${timezone}). Format: ${meetingType}. Agenda: ${notes || 'None'}`,
     });
 
     setBookedMeetingCode(`BRF-${Math.floor(100000 + Math.random() * 900000)}`);
