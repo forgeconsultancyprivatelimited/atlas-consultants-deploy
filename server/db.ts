@@ -8,6 +8,8 @@ export type StaffRole =
   | 'MANAGING_DIRECTOR'
   | 'CEO'
   | 'CFO'
+  | 'CTO'
+  | 'CHRO'
   | 'MARKETING_CLIENT'
   | 'ADMIN';
 
@@ -18,6 +20,8 @@ export const STAFF_ROLES: StaffRole[] = [
   'MANAGING_DIRECTOR',
   'CEO',
   'CFO',
+  'CTO',
+  'CHRO',
   'MARKETING_CLIENT',
   'ADMIN',
 ];
@@ -421,40 +425,25 @@ export function initializeDatabase(): void {
 }
 
 function seedInternalStaffUsers(): void {
-  const staffAccounts: Array<{ name: string; email: string; password: string; role: StaffRole }> = [
-    {
-      name: 'Super Admin',
-      email: 'admin@atlasconsultant.in',
-      password: 'Atlas@2024#',
-      role: 'SUPER_ADMIN',
-    },
-    {
-      name: 'Sarvesh Jeevan',
-      email: 'sarvesh@atlasconsultant.in',
-      password: 'Sarvesh@2005',
-      role: 'MANAGING_DIRECTOR',
-    },
-    {
-      name: 'Akshaya Ramani',
-      email: 'akshaya@atlasconsultant.in',
-      password: 'Akshaya@2026#',
-      role: 'CEO',
-    },
-    {
-      name: 'Yogesh',
-      email: 'yogi@atlasconsultant.in',
-      password: 'Yogi@2026#',
-      role: 'CFO',
-    },
-    {
-      name: 'Ojaswi Gupta',
-      email: 'ojaswi@atlasconsultant.in',
-      password: 'Ojaswi@2026#',
-      role: 'MARKETING_CLIENT',
-    },
+  // Passwords are never stored in source. In production they come from the
+  // STAFF_SEED_PASSWORDS env var (JSON: {"email": "password", ...}), else ADMIN_SEED_PASSWORD,
+  // else a random one-time password printed once to the server log.
+  const staffAccounts: Array<{ name: string; email: string; role: StaffRole }> = [
+    { name: 'Super Admin', email: 'admin@atlasconsultant.in', role: 'SUPER_ADMIN' },
+    { name: 'Sarvesh Jeevan', email: 'sarvesh@atlasconsultant.in', role: 'MANAGING_DIRECTOR' },
+    { name: 'Aman Rashid', email: 'amanrashid@atlasconsultant.in', role: 'CEO' },
+    { name: 'Rohan MC', email: 'rohanmc@atlasconsultant.in', role: 'CTO' },
+    { name: 'Ojaswi Gupta', email: 'ojaswi@atlasconsultant.in', role: 'MARKETING_CLIENT' },
+    { name: 'Ashika GJ', email: 'ashika@atlasconsultant.in', role: 'CHRO' },
   ];
 
   const isProd = process.env.NODE_ENV === 'production';
+  let passwordMap: Record<string, string> = {};
+  try {
+    passwordMap = JSON.parse(process.env.STAFF_SEED_PASSWORDS || '{}');
+  } catch {
+    console.error('[seed] STAFF_SEED_PASSWORDS is not valid JSON; ignoring it.');
+  }
   const now = new Date().toISOString();
   const findStmt = db.prepare('SELECT id FROM users WHERE email = ?');
   const insertStmt = db.prepare(`
@@ -464,26 +453,22 @@ function seedInternalStaffUsers(): void {
 
   for (const acc of staffAccounts) {
     const existing = findStmt.get(acc.email);
-    if (!existing) {
-      // In production never ship the hardcoded defaults: use ADMIN_SEED_PASSWORD or a random
-      // one-time password (printed once to the server log) and force a reset on first login.
-      let initialPassword = acc.password;
-      if (isProd) {
-        initialPassword = process.env.ADMIN_SEED_PASSWORD || crypto.randomBytes(9).toString('base64url');
-        if (!process.env.ADMIN_SEED_PASSWORD) {
-          console.log(`[seed] One-time password for ${acc.email}: ${initialPassword}`);
-        }
-      }
-      insertStmt.run(
-        generateId('usr'),
-        acc.name,
-        acc.email.toLowerCase(),
-        hashPassword(initialPassword),
-        acc.role,
-        isProd ? 1 : 0,
-        now
-      );
+    if (existing) continue;
+
+    let initialPassword = passwordMap[acc.email] || process.env.ADMIN_SEED_PASSWORD || '';
+    if (!initialPassword) {
+      initialPassword = isProd ? crypto.randomBytes(9).toString('base64url') : 'Atlas@Dev2026';
+      if (isProd) console.log(`[seed] One-time password for ${acc.email}: ${initialPassword}`);
     }
+    insertStmt.run(
+      generateId('usr'),
+      acc.name,
+      acc.email.toLowerCase(),
+      hashPassword(initialPassword),
+      acc.role,
+      isProd ? 1 : 0, // production seeds must change the password at first login
+      now
+    );
   }
 }
 
