@@ -157,6 +157,10 @@ export const ClientLoginView: React.FC = () => {
         </div>
       </motion.main>
 
+      <div className="max-w-md w-full mx-auto text-center text-[11px] text-slate-400">
+        Atlas team member? <a href="/admin/login" className="text-[#C7A45A] hover:underline">Staff / Admin login</a>
+      </div>
+
       <footer className="max-w-md w-full mx-auto text-center text-[11px] text-slate-500">
         Atlas Consultants · Strategy · Creativity · Transformation
       </footer>
