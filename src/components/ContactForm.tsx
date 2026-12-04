@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ContactFormData } from '../types';
 import { CheckCircle2, Send, ShieldCheck } from 'lucide-react';
 import { useCrm } from '../context/CrmContext';
+import { submitLeadToServer } from '../lib/submitLead';
 
 interface ContactFormProps {
   onSuccessClose?: () => void;
@@ -88,6 +89,15 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         status: 'New Lead',
         priority: 'High',
         notes: `Inquiry via website form. Timeline: ${formData.timeline}. Objective: ${formData.description}`,
+      });
+      void submitLeadToServer({
+        companyName: formData.companyName,
+        contactPerson: formData.fullName,
+        email: formData.businessEmail,
+        phone: formData.phoneNumber,
+        industry: 'Corporate Advisory Inbound',
+        interestedService: formData.areaOfInterest,
+        notes: `WEBSITE ENQUIRY. Timeline: ${formData.timeline}. Objective: ${formData.description}`,
       });
       setSubmittedCode(newLead.leadCode);
     }, 600);
