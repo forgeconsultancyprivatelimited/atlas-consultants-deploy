@@ -139,6 +139,7 @@ interface CrmContextType {
   recordPayment: (payment: Omit<PaymentRecord, 'id' | 'paymentCode' | 'createdAt'>) => PaymentRecord;
 
   bookMeeting: (meeting: Omit<ScheduledMeeting, 'id' | 'createdAt'>) => ScheduledMeeting;
+  mergeServerLeads: (rows: any[]) => void;
   updateMeetingStatus: (id: string, status: ScheduledMeeting['status']) => void;
 
   updateService: (service: ConsultingServiceItem) => void;
@@ -768,6 +769,36 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newPayment;
   };
 
+  // Adds enquiries/bookings stored on the server (public website forms) into the admin lead list.
+  const mergeServerLeads = (rows: any[]) => {
+    if (!Array.isArray(rows)) return;
+    setLeads((prev) => {
+      const known = new Set(prev.map((l) => l.id));
+      const incoming: Lead[] = rows
+        .filter((r) => r && !known.has(`srv_${r.id}`))
+        .map((r) => ({
+          id: `srv_${r.id}`,
+          leadCode: String(r.lead_code),
+          companyName: String(r.company_name || r.contact_person),
+          contactPerson: String(r.contact_person),
+          email: String(r.email),
+          phone: String(r.phone || ''),
+          country: String(r.country || 'India'),
+          industry: String(r.industry || ''),
+          leadSource: /CONSULTATION BOOKING/.test(String(r.notes || '')) ? 'Consultation Booking' : 'Website Contact',
+          interestedService: String(r.interested_service || ''),
+          estimatedDealValue: Number(r.estimated_deal_value) || 0,
+          currency: (r.currency || 'INR') as Lead['currency'],
+          assignedSalesExecutive: 'Unassigned',
+          status: (r.status || 'New Lead') as Lead['status'],
+          priority: 'High' as Lead['priority'],
+          notes: String(r.notes || ''),
+          createdAt: String(r.created_at),
+        }));
+      return incoming.length ? [...incoming, ...prev] : prev;
+    });
+  };
+
   const bookMeeting = (meetingData: Omit<ScheduledMeeting, 'id' | 'createdAt'>): ScheduledMeeting => {
     const id = `meet_${Date.now()}`;
     const newMeeting: ScheduledMeeting = {
@@ -982,6 +1013,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         recordPayment,
 
         bookMeeting,
+        mergeServerLeads,
         updateMeetingStatus,
 
         updateService,
