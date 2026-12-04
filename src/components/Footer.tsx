@@ -191,6 +191,8 @@ export const Footer: React.FC<FooterProps> = ({
             <button onClick={onOpenTerms} className="hover:text-white transition-colors">Terms of SOW</button>
             <span aria-hidden="true">·</span>
             <button onClick={onOpenClientLogin} className="hover:text-white transition-colors">Client Login</button>
+            <span aria-hidden="true">·</span>
+            <a href="/admin/login" className="hover:text-white transition-colors">Admin Login</a>
           </div>
 
           <div className="text-slate-400 font-mono text-[11px]">

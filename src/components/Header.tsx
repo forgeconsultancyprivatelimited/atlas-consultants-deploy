@@ -96,6 +96,15 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          <a
+            href="/admin/login"
+            className="hidden md:flex items-center gap-1.5 px-3.5 py-2 text-xs text-slate-200 hover:text-white bg-[#171A20] hover:bg-[#303744]/70 border border-[#303744] hover:border-[#C7A45A]/50 rounded-lg transition-colors whitespace-nowrap"
+            title="Staff / Admin sign in"
+          >
+            <Lock size={12} className="text-[#C7A45A]" />
+            <span className="font-medium">Admin Login</span>
+          </a>
+
           <button
             onClick={onOpenContact}
             className="px-5 py-2.5 text-xs font-semibold tracking-wider uppercase text-[#08090C] bg-[#C7A45A] hover:bg-[#d5b367] transition-all rounded-lg shadow-sm hover:shadow-[#C7A45A]/15 whitespace-nowrap shrink-0 cursor-pointer"
@@ -177,6 +186,12 @@ export const Header: React.FC<HeaderProps> = ({
                       Client Login
                     </button>
                   )}
+                  <a
+                    href="/admin/login"
+                    className="flex-1 text-center py-2 text-xs text-slate-200 bg-[#08090C] border border-[#303744] rounded-lg font-semibold"
+                  >
+                    Admin Login
+                  </a>
                 </div>
 
                 <button
