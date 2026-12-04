@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { apiFetch } from '../../lib/api';
 import { useCrm, formatCurrency } from '../../context/CrmContext';
 import { CurrencyCode, Lead, LeadStatus, PriorityLevel } from '../../types/crm';
 import {
@@ -30,7 +31,15 @@ const STAGES: LeadStatus[] = [
 ];
 
 export const LeadManagementView: React.FC = () => {
-  const { leads, addLead, updateLead, deleteLead, convertLeadToClient, setAdminTab } = useCrm();
+  const { leads, addLead, updateLead, deleteLead, convertLeadToClient, setAdminTab, mergeServerLeads } = useCrm();
+
+  // Pull website enquiries and consultation bookings saved on the server.
+  useEffect(() => {
+    apiFetch<{ leads: any[] }>('/api/admin/leads').then((res) => {
+      if (res.ok && res.data?.leads) mergeServerLeads(res.data.leads);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
