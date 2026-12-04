@@ -196,7 +196,14 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (Array.isArray(parsed.invoices)) setInvoices(parsed.invoices);
         if (Array.isArray(parsed.payments)) setPayments(parsed.payments);
         if (Array.isArray(parsed.meetings)) setMeetings(parsed.meetings);
-        if (Array.isArray(parsed.services)) setServices(parsed.services);
+        // Ignore a stale cached catalog from the old placeholder build (all prices zero).
+        if (
+          Array.isArray(parsed.services) &&
+          parsed.services.length > 0 &&
+          parsed.services.some((svc: any) => Number(svc?.startingPriceINR) > 0)
+        ) {
+          setServices(parsed.services);
+        }
         if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
         if (Array.isArray(parsed.auditLogs)) setAuditLogs(parsed.auditLogs);
         if (parsed.settings && typeof parsed.settings === 'object') {
