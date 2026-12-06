@@ -134,6 +134,213 @@ export function registerApiRoutes(app: Express): void {
     res.status(201).json({ id, leadCode, status: 'New Lead' });
   });
 
+
+  // =========================================================
+  // PAID CONSULTATION BOOKINGS
+  // Fees are fixed here on the server so a visitor cannot change the amount.
+  // A booking becomes a lead only after Razorpay confirms payment.
+  // =========================================================
+  const CONSULTATION_GST_RATE = 0.18;
+  const CONSULTATION_TYPES: Record<string, { label: string; baseINR: number }> = {
+    FOUNDER: { label: 'Consultation with the Founder', baseINR: 15000 },
+    STANDARD: { label: 'Standard Consulting Session', baseINR: 2500 },
+  };
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS consultation_bookings (
+      id TEXT PRIMARY KEY,
+      booking_code TEXT NOT NULL,
+      order_id TEXT NOT NULL UNIQUE,
+      session_type TEXT NOT NULL,
+      base_amount INTEGER NOT NULL,
+      gst_amount INTEGER NOT NULL,
+      total_amount INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      company TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT '',
+      timezone TEXT NOT NULL DEFAULT '',
+      booking_date TEXT NOT NULL,
+      time_slot TEXT NOT NULL,
+      meeting_format TEXT NOT NULL DEFAULT '',
+      focus_area TEXT NOT NULL DEFAULT '',
+      agenda TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      payment_id TEXT,
+      lead_id TEXT,
+      created_at TEXT NOT NULL,
+      paid_at TEXT
+    )
+  `);
+
+  const finalizeConsultationBooking = (orderId: string, paymentId: string): { bookingCode: string } | null => {
+    const row = db.prepare('SELECT * FROM consultation_bookings WHERE order_id = ?').get(orderId) as any;
+    if (!row) return null;
+    if (row.status === 'PAID') return { bookingCode: row.booking_code };
+
+    const now = new Date().toISOString();
+    const typeInfo = CONSULTATION_TYPES[row.session_type];
+    const countRow = db.prepare('SELECT COUNT(*) as cnt FROM leads').get() as { cnt: number };
+    const leadCode = `LEAD-${String((countRow?.cnt || 0) + 1).padStart(3, '0')}`;
+    const leadId = generateId('lead');
+    const notes =
+      `CONSULTATION BOOKING (PAID - ${typeInfo?.label || row.session_type}): ` +
+      `${row.booking_date} @ ${row.time_slot} (${row.timezone}). Format: ${row.meeting_format}. ` +
+      `Paid INR ${row.total_amount} (fee ${row.base_amount} + 18% GST ${row.gst_amount}). ` +
+      `Booking ${row.booking_code}, Razorpay payment ${paymentId}. Agenda: ${row.agenda || 'None'}`;
+
+    db.prepare(`
+      INSERT INTO leads (id, lead_code, company_name, contact_person, email, phone, country, industry, interested_service, estimated_deal_value, currency, status, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', 'New Lead', ?, ?)
+    `).run(
+      leadId,
+      leadCode,
+      row.company || row.name,
+      row.name,
+      row.email,
+      row.phone,
+      row.country || 'India',
+      'Consultation Inbound',
+      row.focus_area || 'Advisory',
+      row.total_amount,
+      notes,
+      now
+    );
+    db.prepare(`UPDATE consultation_bookings SET status = 'PAID', payment_id = ?, lead_id = ?, paid_at = ? WHERE order_id = ?`).run(
+      paymentId,
+      leadId,
+      now,
+      orderId
+    );
+    createAdminNotification({
+      eventType: 'NEW_LEAD',
+      title: 'Paid Consultation Booked',
+      message: `${row.name} (${row.email}) paid INR ${row.total_amount} for ${typeInfo?.label || row.session_type} on ${row.booking_date} @ ${row.time_slot}.`,
+      relatedRecordType: 'lead',
+      relatedRecordId: leadId,
+    });
+    return { bookingCode: row.booking_code };
+  };
+
+  app.get('/api/public/consultation/fees', (_req: Request, res: Response) => {
+    const fees = Object.entries(CONSULTATION_TYPES).map(([type, info]) => {
+      const gst = Math.round(info.baseINR * CONSULTATION_GST_RATE);
+      return { type, label: info.label, baseINR: info.baseINR, gstINR: gst, totalINR: info.baseINR + gst };
+    });
+    res.json({ gstRatePercent: CONSULTATION_GST_RATE * 100, fees });
+  });
+
+  app.post('/api/public/consultation/order', rateLimitAuth(10, 60_000), async (req: Request, res: Response) => {
+    try {
+      const b = req.body ?? {};
+      const typeInfo = CONSULTATION_TYPES[String(b.sessionType || '')];
+      const name = String(b.name || '').trim().slice(0, 120);
+      const email = String(b.email || '').trim().slice(0, 160);
+      const bookingDate = String(b.date || '').trim().slice(0, 20);
+      const timeSlot = String(b.timeSlot || '').trim().slice(0, 60);
+      if (!typeInfo) {
+        res.status(400).json({ error: 'Please choose a consultation type.' });
+        return;
+      }
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !bookingDate || !timeSlot) {
+        res.status(400).json({ error: 'Name, a valid email, date and time slot are required.' });
+        return;
+      }
+
+      const rzpConn = createRazorpayInstance();
+      if (!rzpConn) {
+        res.status(503).json({ error: 'Online payments are not configured yet. Please contact us to book.' });
+        return;
+      }
+
+      const baseINR = typeInfo.baseINR;
+      const gstINR = Math.round(baseINR * CONSULTATION_GST_RATE);
+      const totalINR = baseINR + gstINR;
+      const bookingCode = `CNS-${crypto.randomInt(100000, 999999)}`;
+
+      const order = await rzpConn.client.orders.create({
+        amount: totalINR * 100,
+        currency: 'INR',
+        receipt: bookingCode,
+        notes: {
+          booking: bookingCode,
+          session: typeInfo.label,
+          client: name,
+          email,
+          slot: `${bookingDate} ${timeSlot}`.slice(0, 120),
+        },
+      });
+
+      db.prepare(`
+        INSERT INTO consultation_bookings
+          (id, booking_code, order_id, session_type, base_amount, gst_amount, total_amount, name, email, phone, company, country, timezone, booking_date, time_slot, meeting_format, focus_area, agenda, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+      `).run(
+        generateId('cns'),
+        bookingCode,
+        order.id,
+        String(b.sessionType),
+        baseINR,
+        gstINR,
+        totalINR,
+        name,
+        email,
+        String(b.phone || '').slice(0, 40),
+        String(b.company || '').slice(0, 160),
+        String(b.country || '').slice(0, 80),
+        String(b.timezone || '').slice(0, 80),
+        bookingDate,
+        timeSlot,
+        String(b.meetingFormat || '').slice(0, 60),
+        String(b.focusArea || '').slice(0, 120),
+        String(b.agenda || '').slice(0, 2000),
+        new Date().toISOString()
+      );
+
+      res.status(200).json({
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: rzpConn.config.keyId,
+        bookingCode,
+        label: typeInfo.label,
+        breakdown: { baseINR, gstINR, totalINR },
+      });
+    } catch (err: any) {
+      const description = err?.error?.description || err?.message || 'Could not start payment.';
+      res.status(500).json({ error: description });
+    }
+  });
+
+  app.post('/api/public/consultation/verify', rateLimitAuth(20, 60_000), (req: Request, res: Response) => {
+    try {
+      const cfg = getRazorpayConfig();
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body ?? {};
+      if (
+        !cfg.keySecret ||
+        typeof razorpay_order_id !== 'string' ||
+        typeof razorpay_payment_id !== 'string' ||
+        typeof razorpay_signature !== 'string'
+      ) {
+        res.status(400).json({ verified: false, error: 'Missing or invalid payment details.' });
+        return;
+      }
+      if (!verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature, cfg.keySecret)) {
+        res.status(400).json({ verified: false, error: 'Payment signature mismatch. Booking not confirmed.' });
+        return;
+      }
+      const result = finalizeConsultationBooking(razorpay_order_id, razorpay_payment_id);
+      if (!result) {
+        res.status(404).json({ verified: false, error: 'No booking found for this payment.' });
+        return;
+      }
+      res.status(200).json({ verified: true, bookingCode: result.bookingCode });
+    } catch {
+      res.status(500).json({ verified: false, error: 'Could not verify the payment.' });
+    }
+  });
+
   // =========================================================
   // SEPARATED AUTHENTICATION ROUTES
   // =========================================================
@@ -1049,6 +1256,11 @@ export function registerApiRoutes(app: Express): void {
       `).run(generateId('whk'), eventId, eventType, rzpOrderId, rzpPaymentId, rawBody.toString('utf8'), new Date().toISOString());
 
       const baseUrl = getBaseUrl(req);
+
+      if ((eventType === 'payment.captured' || eventType === 'order.paid') && rzpOrderId) {
+        // Backup confirmation for paid consultation bookings (if the browser closed before verify ran).
+        finalizeConsultationBooking(rzpOrderId, rzpPaymentId);
+      }
 
       if (eventType === 'payment.captured' || eventType === 'order.paid') {
         await finalizeCapturedPayment({
