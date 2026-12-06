@@ -1,17 +1,36 @@
 import React, { useState } from 'react';
 import { useCrm } from '../context/CrmContext';
 import { PageId } from '../types';
-import { submitLeadToServer } from '../lib/submitLead';
 import {
   Calendar,
   CheckCircle2,
   Clock,
   Compass,
+  CreditCard,
   Globe,
+  Loader2,
   MapPin,
   ShieldCheck,
   Video,
 } from 'lucide-react';
+
+type SessionType = 'FOUNDER' | 'STANDARD';
+
+// Display only - the server sets the real amount that is charged.
+const GST_RATE = 0.18;
+const CONSULTATION_FEES: Record<SessionType, { label: string; blurb: string; baseINR: number }> = {
+  FOUNDER: {
+    label: 'Consultation with the Founder',
+    blurb: 'A focused one-to-one strategy session directly with the founder.',
+    baseINR: 15000,
+  },
+  STANDARD: {
+    label: 'Normal Consulting',
+    blurb: 'A discovery session with one of our senior consulting partners.',
+    baseINR: 2500,
+  },
+};
+const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 interface BookConsultationViewProps {
   onNavigate: (page: PageId) => void;
@@ -53,44 +72,122 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
   const [meetingType, setMeetingType] = useState<'Video Call (Google Meet)' | 'Phone Call' | 'In-Person Consultation'>('Video Call (Google Meet)');
   const [notes, setNotes] = useState('');
 
+  const [sessionType, setSessionType] = useState<SessionType>('STANDARD');
+  const [isPaying, setIsPaying] = useState(false);
+  const [payError, setPayError] = useState('');
+  const [paidTotal, setPaidTotal] = useState(0);
   const [isBooked, setIsBooked] = useState(false);
   const [bookedMeetingCode, setBookedMeetingCode] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientName.trim() || !email.trim()) {
       alert('Please provide your name and work email.');
       return;
     }
 
-    const meeting = bookMeeting({
-      clientName,
-      companyName: companyName || `${clientName}'s Organization`,
-      email,
-      phone,
-      country,
-      timezone,
-      date,
-      timeSlot,
-      serviceInterested,
-      meetingType,
-      notes,
-      status: 'Confirmed',
-    });
+    setPayError('');
+    setIsPaying(true);
+    try {
+      // 1. The server prices the session and creates the Razorpay order.
+      const orderRes = await fetch('/api/public/consultation/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionType,
+          name: clientName,
+          email,
+          phone,
+          company: companyName,
+          country,
+          timezone,
+          date,
+          timeSlot,
+          meetingFormat: meetingType,
+          focusArea: serviceInterested,
+          agenda: notes,
+        }),
+      });
+      const order = await orderRes.json();
+      if (!orderRes.ok) throw new Error(order.error || 'Could not start the payment.');
 
-    void submitLeadToServer({
-      companyName: companyName || `${clientName}'s Organization`,
-      contactPerson: clientName,
-      email,
-      phone,
-      country,
-      industry: 'Consultation Inbound',
-      interestedService: serviceInterested,
-      notes: `CONSULTATION BOOKING: ${date} @ ${timeSlot} (${timezone}). Format: ${meetingType}. Agenda: ${notes || 'None'}`,
-    });
+      // 2. Load Razorpay Checkout.
+      const w = window as any;
+      if (!w.Razorpay) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('Could not load the payment window. Check your connection.'));
+          document.body.appendChild(script);
+        });
+      }
 
-    setBookedMeetingCode(`BRF-${Math.floor(100000 + Math.random() * 900000)}`);
-    setIsBooked(true);
+      // 3. Open checkout; confirm the booking only after the server verifies the payment.
+      const rzp = new w.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: 'Atlas Consultants',
+        description: `${order.label} (incl. 18% GST)`,
+        prefill: { name: clientName.trim(), email: email.trim(), contact: phone.trim() || undefined },
+        theme: { color: '#C7A45A' },
+        modal: {
+          ondismiss: () => {
+            setIsPaying(false);
+            setPayError('Payment was not completed, so the booking has not been confirmed.');
+          },
+        },
+        handler: async (response: any) => {
+          try {
+            const verifyRes = await fetch('/api/public/consultation/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+            const verified = await verifyRes.json();
+            if (!verifyRes.ok || !verified.verified) throw new Error(verified.error || 'Verification failed.');
+
+            bookMeeting({
+              clientName,
+              companyName: companyName || `${clientName}'s Organization`,
+              email,
+              phone,
+              country,
+              timezone,
+              date,
+              timeSlot,
+              serviceInterested,
+              meetingType,
+              notes,
+              status: 'Confirmed',
+            });
+            setPaidTotal(order.breakdown.totalINR);
+            setBookedMeetingCode(verified.bookingCode);
+            setIsBooked(true);
+          } catch (err: any) {
+            setPayError(
+              `${err?.message || 'Verification failed.'} If money was deducted, contact enquiries@atlasconsultants.com with payment ID ${response.razorpay_payment_id}.`
+            );
+          } finally {
+            setIsPaying(false);
+          }
+        },
+      });
+      rzp.on('payment.failed', (resp: any) => {
+        setIsPaying(false);
+        setPayError(resp?.error?.description || 'Payment failed. Please try again.');
+      });
+      rzp.open();
+    } catch (err: any) {
+      setIsPaying(false);
+      setPayError(err?.message || 'Something went wrong. Please try again.');
+    }
   };
 
   if (isBooked) {
@@ -130,6 +227,14 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
             <div className="flex justify-between text-slate-400">
               <span>Format:</span>
               <span className="text-white">{meetingType}</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Session:</span>
+              <span className="text-white">{CONSULTATION_FEES[sessionType].label}</span>
+            </div>
+            <div className="flex justify-between text-slate-400">
+              <span>Amount paid (incl. GST):</span>
+              <span className="text-white">{inr(paidTotal)}</span>
             </div>
             <div className="flex justify-between text-slate-400">
               <span>Participant:</span>
@@ -369,6 +474,62 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                   </div>
                 </div>
 
+                {/* 4. Session type & fee */}
+                <div className="space-y-4 pt-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-300 font-mono flex items-center gap-2">
+                    <CreditCard size={14} className="text-[#C7A45A]" />
+                    <span>04. Choose Session Type & Fee</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {(Object.keys(CONSULTATION_FEES) as SessionType[]).map((key) => {
+                      const info = CONSULTATION_FEES[key];
+                      const active = sessionType === key;
+                      return (
+                        <button
+                          type="button"
+                          key={key}
+                          onClick={() => setSessionType(key)}
+                          className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#C7A45A] bg-[#081D3A]'
+                              : 'border-[#303744] bg-[#08090C] hover:border-[#C7A45A]/50'
+                          }`}
+                        >
+                          <div className="text-white font-semibold text-sm">{info.label}</div>
+                          <div className="text-slate-400 mt-1 leading-relaxed">{info.blurb}</div>
+                          <div className="mt-3 text-[#C7A45A] font-mono font-bold text-base">
+                            {inr(info.baseINR)} <span className="text-slate-400 text-[11px] font-normal">+ 18% GST</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="p-4 bg-[#08090C] border border-[#303744] rounded-lg font-mono space-y-1.5">
+                    <div className="flex justify-between text-slate-400">
+                      <span>Consultation fee</span>
+                      <span className="text-white">{inr(CONSULTATION_FEES[sessionType].baseINR)}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-400">
+                      <span>GST (18%)</span>
+                      <span className="text-white">{inr(Math.round(CONSULTATION_FEES[sessionType].baseINR * GST_RATE))}</span>
+                    </div>
+                    <div className="flex justify-between pt-1.5 border-t border-[#303744] text-slate-200 font-bold">
+                      <span>Total payable</span>
+                      <span className="text-[#C7A45A]">
+                        {inr(CONSULTATION_FEES[sessionType].baseINR + Math.round(CONSULTATION_FEES[sessionType].baseINR * GST_RATE))}
+                      </span>
+                    </div>
+                  </div>
+
+                  {payError && (
+                    <div className="p-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-300 leading-relaxed">
+                      {payError}
+                    </div>
+                  )}
+                </div>
+
                 <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#303744]">
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <ShieldCheck size={14} className="text-[#C7A45A]" />
@@ -377,9 +538,17 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
 
                   <button
                     type="submit"
-                    className="w-full sm:w-auto px-8 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#08090C] bg-[#C7A45A] hover:bg-[#d5b367] transition-all rounded-lg shadow-md cursor-pointer"
+                    disabled={isPaying}
+                    className="w-full sm:w-auto px-8 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#08090C] bg-[#C7A45A] hover:bg-[#d5b367] disabled:opacity-60 disabled:cursor-not-allowed transition-all rounded-lg shadow-md cursor-pointer inline-flex items-center justify-center gap-2"
                   >
-                    Confirm Strategic Briefing
+                    {isPaying ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        Opening secure payment...
+                      </>
+                    ) : (
+                      `Pay ${inr(CONSULTATION_FEES[sessionType].baseINR + Math.round(CONSULTATION_FEES[sessionType].baseINR * GST_RATE))} & Confirm Booking`
+                    )}
                   </button>
                 </div>
               </form>
