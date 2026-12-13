@@ -120,8 +120,13 @@ export const PricingPreviewSection: React.FC<PricingPreviewSectionProps> = ({
                     {pkg.rateFormatted}
                   </div>
                   <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                    Fixed Comprehensive Fee
+                    Month 1 · Foundation Sprint · ex-GST
                   </div>
+                  {pkg.monthTwoRange && (
+                    <div className="text-[11px] text-[#C7A45A] font-mono mt-1.5">
+                      Month 2+: {pkg.monthTwoRange} {pkg.monthTwoNote || 'per month'}
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-300 my-4 leading-relaxed">
@@ -155,7 +160,7 @@ export const PricingPreviewSection: React.FC<PricingPreviewSectionProps> = ({
                   }`}
                 >
                   <CreditCard size={13} />
-                  <span>Pay Retainer Online</span>
+                  <span>Pay Month 1 Fee Online</span>
                 </button>
                 <button
                   onClick={() =>
@@ -190,8 +195,8 @@ export const PricingPreviewSection: React.FC<PricingPreviewSectionProps> = ({
           isOpen={Boolean(checkoutPkg)}
           onClose={() => setCheckoutPkg(null)}
           title={`${checkoutPkg.name} Advisory Package (${checkoutPkg.sku})`}
-          subtitle={`${checkoutPkg.tagline} — Standard Fee: ₹${checkoutPkg.rateINR.toLocaleString('en-IN')}.`}
-          amount={checkoutPkg.rateINR}
+          subtitle={`${checkoutPkg.tagline} — Month 1 Foundation Sprint: ₹${checkoutPkg.rateINR.toLocaleString('en-IN')} + 18% GST = ₹${Math.round(checkoutPkg.rateINR * 1.18).toLocaleString('en-IN')}.`}
+          amount={Math.round(checkoutPkg.rateINR * 1.18)}
           currency="INR"
           receiptPrefix={`ATL-${checkoutPkg.sku}`}
           allowRetainerSplit={true}
