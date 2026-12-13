@@ -275,69 +275,6 @@ export const AdminDashboardOverview: React.FC = () => {
         </div>
       </div>
 
-      {/* When no business activity yet, show clean initial launch state */}
-      {!hasAnyActivity && (
-        <div className="bg-[#171A20] border border-[#303744] rounded-2xl p-8 sm:p-12 text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-[#081D3A] border border-[#C7A45A] flex items-center justify-center text-[#C7A45A] mx-auto">
-            <Zap size={32} />
-          </div>
-
-          <div className="max-w-xl mx-auto space-y-2">
-            <div className="text-xs font-mono uppercase tracking-widest text-[#C7A45A]">
-              INITIAL BUSINESS BASELINE // DAY ONE
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white font-heading">
-              All financial & operational records start at ZERO.
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Atlas Consultants is a newly launched consulting firm. All metrics, financial ledger balances, 
-              leads, and client accounts are cleanly initialized with zero fabrication.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto pt-4 text-xs">
-            <button
-              onClick={() => setAdminTab('leads')}
-              className="p-4 bg-[#08090C] border border-[#303744] hover:border-[#C7A45A] rounded-xl text-left space-y-2 transition-all cursor-pointer"
-            >
-              <div className="font-bold text-white flex items-center gap-1.5">
-                <Users size={14} className="text-blue-400" />
-                <span>1. Add First Prospect</span>
-              </div>
-              <p className="text-slate-400 text-[11px] leading-relaxed">
-                Log a new prospective lead from India or international markets into the pipeline.
-              </p>
-            </button>
-
-            <button
-              onClick={() => setAdminTab('finance')}
-              className="p-4 bg-[#08090C] border border-[#303744] hover:border-[#C7A45A] rounded-xl text-left space-y-2 transition-all cursor-pointer"
-            >
-              <div className="font-bold text-white flex items-center gap-1.5">
-                <DollarSign size={14} className="text-emerald-400" />
-                <span>2. Record First Expense</span>
-              </div>
-              <p className="text-slate-400 text-[11px] leading-relaxed">
-                Log initial incorporation fees, software tools, or marketing setup expenses.
-              </p>
-            </button>
-
-            <button
-              onClick={() => setAdminTab('proposals')}
-              className="p-4 bg-[#08090C] border border-[#303744] hover:border-[#C7A45A] rounded-xl text-left space-y-2 transition-all cursor-pointer"
-            >
-              <div className="font-bold text-white flex items-center gap-1.5">
-                <FileText size={14} className="text-purple-400" />
-                <span>3. Build First Proposal</span>
-              </div>
-              <p className="text-slate-400 text-[11px] leading-relaxed">
-                Generate an executive client proposal from the 100-item service catalog.
-              </p>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* 2-Column Operational Intelligence: Pipeline Stages & Financial Health */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Lead Conversion Pipeline */}

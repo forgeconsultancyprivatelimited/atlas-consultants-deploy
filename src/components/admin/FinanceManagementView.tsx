@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useCrm, formatCurrency, convertToINR } from '../../context/CrmContext';
+import { InvoicePdfModal } from '../InvoicePdfModal';
 import { CurrencyCode, Expense, ExpenseCategory, Invoice, InvoiceStatus, PaymentRecord } from '../../types/crm';
 import {
   ArrowDownRight,
@@ -139,7 +140,7 @@ export const FinanceManagementView: React.FC = () => {
         totalAmount: Number(srvMatch.total_amount || 0),
         paidAmount: Number(srvMatch.paid_amount || 0),
         paymentTerms: 'Official Atlas Invoice',
-        bankDetails: 'HDFC Bank Ltd · IFSC: HDFC0001202 · SWIFT: HDFCINBBXXX',
+        bankDetails: 'State Bank of India · IFSC: SBIN0020280',
         status: srvMatch.status,
         notes: srvMatch.notes,
         createdAt: srvMatch.created_at,
@@ -163,7 +164,7 @@ export const FinanceManagementView: React.FC = () => {
     taxRate: 18,
     discount: 0,
     paymentTerms: 'Due in 15 days upon milestone completion',
-    bankDetails: 'HDFC Bank · A/C: 50200088921102 · IFSC: HDFC0001202 · SWIFT: HDFCINBB',
+    bankDetails: 'State Bank of India · IFSC: SBIN0020280',
     status: 'Sent' as InvoiceStatus,
     notes: 'Thank you for partnering with Atlas Consultants.',
   });
@@ -1215,119 +1216,36 @@ export const FinanceManagementView: React.FC = () => {
         </div>
       )}
 
-      {/* Printable Branded PDF-Style Invoice View */}
-      {selectedInvoiceForPrint && (
-        <div className="fixed inset-0 z-50 bg-[#08090C]/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white text-[#08090C] rounded-xl max-w-3xl w-full p-8 sm:p-12 shadow-2xl relative my-8 max-h-[92vh] overflow-y-auto">
-            {/* Action Bar */}
-            <div className="flex justify-between items-center pb-6 border-b border-slate-200 mb-8 print:hidden">
-              <span className="text-xs font-mono font-bold text-slate-500 uppercase tracking-widest">
-                OFFICIAL CLIENT INVOICE // ATLAS CONSULTANTS
-              </span>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#08090C] text-white text-xs rounded hover:bg-slate-800 cursor-pointer"
-                >
-                  <Printer size={13} />
-                  <span>Print / Save PDF</span>
-                </button>
-                <button
-                  onClick={() => setSelectedInvoiceForPrint(null)}
-                  className="p-1.5 text-slate-500 hover:text-black rounded"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            {/* Invoice Header */}
-            <div className="flex justify-between items-start mb-8">
-              <div>
-                <div className="text-2xl font-extrabold font-heading tracking-widest text-[#08090C]">
-                  ATLAS
-                </div>
-                <div className="text-[10px] uppercase tracking-[0.25em] font-semibold text-slate-500">
-                  CONSULTANTS
-                </div>
-                <p className="text-xs text-slate-500 mt-2 leading-tight">
-                  Strategy · Creativity · Transformation<br />
-                  Global Practice HQ · Mumbai & New York
-                </p>
-              </div>
-
-              <div className="text-right">
-                <div className="text-2xl font-bold font-mono text-[#08090C]">
-                  {selectedInvoiceForPrint.invoiceNumber}
-                </div>
-                <div className="text-xs text-slate-500 mt-1">
-                  Issue Date: {selectedInvoiceForPrint.issueDate}<br />
-                  Due Date: {selectedInvoiceForPrint.dueDate}
-                </div>
-              </div>
-            </div>
-
-            {/* Bill To */}
-            <div className="mb-8 p-4 bg-slate-50 rounded border border-slate-200 text-xs">
-              <span className="text-[10px] font-mono uppercase text-slate-400 block mb-1">
-                Billed To Client:
-              </span>
-              <div className="text-base font-bold text-slate-900">{selectedInvoiceForPrint.clientName}</div>
-              <div className="text-slate-600">{selectedInvoiceForPrint.clientEmail}</div>
-              <div className="text-slate-600">{selectedInvoiceForPrint.clientCountry}</div>
-            </div>
-
-            {/* Table */}
-            <table className="w-full text-left text-xs mb-8">
-              <thead className="border-b-2 border-slate-900 text-[10px] uppercase font-mono text-slate-500">
-                <tr>
-                  <th className="py-2">Description</th>
-                  <th className="py-2 w-16 text-center">Qty</th>
-                  <th className="py-2 w-28 text-right">Rate</th>
-                  <th className="py-2 w-28 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {selectedInvoiceForPrint.items.map((item, idx) => (
-                  <tr key={idx}>
-                    <td className="py-3 font-medium text-slate-800">{item.description}</td>
-                    <td className="py-3 text-center">{item.quantity}</td>
-                    <td className="py-3 text-right font-mono">{formatCurrency(item.unitPrice, selectedInvoiceForPrint.currency)}</td>
-                    <td className="py-3 text-right font-mono font-bold">{formatCurrency(item.amount, selectedInvoiceForPrint.currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {/* Totals */}
-            <div className="border-t border-slate-300 pt-4 flex justify-end mb-8">
-              <div className="w-64 space-y-1.5 text-xs text-slate-600">
-                <div className="flex justify-between">
-                  <span>Subtotal:</span>
-                  <span className="font-mono font-semibold">{formatCurrency(selectedInvoiceForPrint.subtotal, selectedInvoiceForPrint.currency)}</span>
-                </div>
-                {selectedInvoiceForPrint.taxAmount > 0 && (
-                  <div className="flex justify-between">
-                    <span>Tax ({selectedInvoiceForPrint.taxRate}%):</span>
-                    <span className="font-mono">{formatCurrency(selectedInvoiceForPrint.taxAmount, selectedInvoiceForPrint.currency)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-900">
-                  <span>Total Due:</span>
-                  <span className="font-mono">{formatCurrency(selectedInvoiceForPrint.totalAmount, selectedInvoiceForPrint.currency)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Bank details & instructions */}
-            <div className="p-4 bg-slate-50 rounded border border-slate-200 text-xs text-slate-600 space-y-1">
-              <div className="font-bold text-slate-900 uppercase text-[10px] font-mono">Remittance & Bank Instructions:</div>
-              <div>{selectedInvoiceForPrint.bankDetails}</div>
-              <div className="text-[11px] text-slate-500 mt-2">Terms: {selectedInvoiceForPrint.paymentTerms}</div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Printable invoice (Atlas letterhead, GST split, payment & banking details) */}
+      <InvoicePdfModal
+        invoice={
+          selectedInvoiceForPrint
+            ? {
+                invoiceNumber: selectedInvoiceForPrint.invoiceNumber,
+                issueDate: selectedInvoiceForPrint.issueDate,
+                dueDate: selectedInvoiceForPrint.dueDate,
+                status: selectedInvoiceForPrint.status,
+                clientName: selectedInvoiceForPrint.clientName,
+                clientEmail: selectedInvoiceForPrint.clientEmail,
+                clientAddress: selectedInvoiceForPrint.clientAddress,
+                currency: selectedInvoiceForPrint.currency,
+                items: selectedInvoiceForPrint.items.map((it) => ({
+                  description: it.description,
+                  quantity: it.quantity,
+                  unitPrice: it.unitPrice,
+                  amount: it.amount,
+                })),
+                subtotal: selectedInvoiceForPrint.subtotal,
+                discount: selectedInvoiceForPrint.discount,
+                gstAmount: selectedInvoiceForPrint.taxAmount,
+                totalAmount: selectedInvoiceForPrint.totalAmount,
+                paidAmount: selectedInvoiceForPrint.paidAmount,
+                notes: selectedInvoiceForPrint.notes,
+              }
+            : null
+        }
+        onClose={() => setSelectedInvoiceForPrint(null)}
+      />
 
       {/* Razorpay Invoice Settlement Modal */}
       {razorpayInvoice && (
