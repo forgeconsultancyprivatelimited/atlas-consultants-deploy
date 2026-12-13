@@ -29,6 +29,9 @@ interface PricingViewProps {
   onOpenContact: (prefillNote?: string) => void;
 }
 
+const GST_RATE = 0.18;
+const formatINR = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+
 export const PricingView: React.FC<PricingViewProps> = ({
   onNavigate,
   onOpenContact,
@@ -83,8 +86,8 @@ export const PricingView: React.FC<PricingViewProps> = ({
   const handleOpenPackageCheckout = (pkgName: string, sku: string, rateINR: number, tagline: string) => {
     setCheckoutTarget({
       title: `${pkgName} Advisory Package (${sku})`,
-      subtitle: `${tagline} — Standard Package Rate: ₹${rateINR.toLocaleString('en-IN')}. Select a mobilization deposit or full settlement to begin immediately.`,
-      amount: rateINR,
+      subtitle: `${tagline} — Month 1 Foundation Sprint: ${formatINR(rateINR)} + 18% GST (${formatINR(rateINR * GST_RATE)}) = ${formatINR(rateINR * (1 + GST_RATE))}. Select a mobilization deposit or full settlement to begin immediately.`,
+      amount: Math.round(rateINR * (1 + GST_RATE)),
       receiptPrefix: `ATL-${sku}`,
     });
   };
@@ -99,8 +102,8 @@ export const PricingView: React.FC<PricingViewProps> = ({
     if (totalScopeINR <= 0) return;
     setCheckoutTarget({
       title: `Custom Modular Scope (${selectedItems.length} Workstreams)`,
-      subtitle: `Combined estimate: ₹${totalScopeINR.toLocaleString('en-IN')}. Lock in your sprint schedule with a verified online deposit.`,
-      amount: totalScopeINR,
+      subtitle: `Combined estimate: ${formatINR(totalScopeINR)} + 18% GST (${formatINR(totalScopeINR * GST_RATE)}) = ${formatINR(totalScopeINR * (1 + GST_RATE))}. Lock in your sprint schedule with a verified online deposit.`,
+      amount: Math.round(totalScopeINR * (1 + GST_RATE)),
       receiptPrefix: 'ATL-SCOPE',
     });
   };
@@ -189,8 +192,9 @@ export const PricingView: React.FC<PricingViewProps> = ({
               Integrated advisory tiers.
             </h2>
             <p className="text-slate-300 text-sm">
-              Comprehensive turnkey engagements combining diagnostic strategy, creative brand assets, 
-              and systems transformation under a single fixed-fee arrangement.
+              Every engagement starts with a Month 1 Foundation Sprint covering the core strategy, build and
+              architecture work. From Month 2 we move into ongoing delivery and advisory at a lower monthly fee.
+              All fees are exclusive of GST.
             </p>
           </div>
 
@@ -233,8 +237,16 @@ export const PricingView: React.FC<PricingViewProps> = ({
                         {pkg.rateFormatted}
                       </div>
                       <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                        Fixed Project / Retainer Fee
+                        Month 1 · Foundation Sprint · ex-GST
                       </div>
+                      {pkg.monthTwoRange && (
+                        <div className="mt-3 pt-3 border-t border-[#303744]/40">
+                          <div className="text-sm font-bold text-[#C7A45A] font-heading">{pkg.monthTwoRange}</div>
+                          <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                            Month 2 onwards · {pkg.monthTwoNote || 'per month'}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <p className="text-xs text-slate-300 leading-relaxed my-4 min-h-[48px]">
@@ -244,7 +256,7 @@ export const PricingView: React.FC<PricingViewProps> = ({
                     {/* Feature list */}
                     <div className="space-y-2.5 pt-2">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 font-mono">
-                        Key Inclusions:
+                        Month 1 Inclusions:
                       </div>
                       {pkg.features.map((feat, fIdx) => (
                         <div key={fIdx} className="flex items-start gap-2 text-xs text-slate-200">
@@ -266,7 +278,7 @@ export const PricingView: React.FC<PricingViewProps> = ({
                       }`}
                     >
                       <CreditCard size={13} />
-                      <span>Pay Retainer</span>
+                      <span>Pay Month 1 Fee</span>
                     </button>
                     <button
                       onClick={() => handlePackageSelect(pkg.name, pkg.sku, pkg.rateFormatted)}
@@ -278,6 +290,100 @@ export const PricingView: React.FC<PricingViewProps> = ({
                 </div>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* Package scope in detail + how engagements work */}
+      <section className="py-20 border-b border-[#303744]/40" id="package-scope">
+        <div className="max-w-5xl mx-auto px-6 space-y-12">
+          <div className="space-y-3">
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-[#C7A45A]">
+              PACKAGE SCOPE IN DETAIL
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Exactly what each tier delivers.
+            </h2>
+            <p className="text-slate-300 text-sm">
+              Month 1 covers the Foundation Sprint scope below. From Month 2, the ongoing partnership scope applies.
+              Monthly deliverables are capped as agreed in your proposal, and additional work is billed from the
+              service catalog as an add-on.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {PRICING_PACKAGES.map((pkg) => (
+              <details key={pkg.id} className="group bg-[#171A20] border border-[#303744] rounded-xl open:border-[#C7A45A]/60">
+                <summary className="cursor-pointer list-none p-5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-mono text-[#C7A45A] font-semibold">{pkg.sku}</div>
+                    <div className="text-lg font-bold text-white font-heading">
+                      {pkg.name} <span className="text-slate-400 font-normal text-sm">· {pkg.deliverablesCount}</span>
+                    </div>
+                  </div>
+                  <div className="text-right text-xs font-mono text-slate-300">
+                    <div>Month 1: <span className="text-white font-bold">{pkg.rateFormatted}</span></div>
+                    {pkg.monthTwoRange && (
+                      <div>Month 2+: <span className="text-white font-bold">{pkg.monthTwoRange}</span> {pkg.monthTwoNote}</div>
+                    )}
+                  </div>
+                </summary>
+
+                <div className="px-5 pb-6 space-y-6 border-t border-[#303744]/50 pt-5">
+                  <div className="space-y-4">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 font-mono">
+                      Month 1: Foundation Sprint
+                    </div>
+                    {pkg.monthOneScope?.map((block) => (
+                      <div key={block.scope} className="bg-[#08090C] border border-[#303744] rounded-lg p-4">
+                        <div className="flex flex-wrap items-center gap-2 mb-2">
+                          <div className="text-sm font-semibold text-white">{block.scope}</div>
+                          {block.chooseOne && (
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#C7A45A] border border-[#C7A45A]/40 rounded px-1.5 py-0.5">
+                              Choose one
+                            </span>
+                          )}
+                        </div>
+                        <ul className="space-y-2">
+                          {block.services.map((svc) => (
+                            <li key={svc.sku} className="text-xs text-slate-300 leading-relaxed">
+                              <span className="font-semibold text-slate-100">{svc.name}</span>{' '}
+                              <span className="font-mono text-[#C7A45A]/90">{svc.sku}</span>
+                              <div className="text-slate-400">{svc.description}</div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 font-mono">
+                      Month 2 onwards: Ongoing Partnership
+                    </div>
+                    {pkg.monthlyScope?.map((line) => (
+                      <div key={line} className="flex items-start gap-2 text-xs text-slate-200">
+                        <CheckCircle2 size={13} className="text-[#C7A45A] mt-0.5 shrink-0" />
+                        <span className="leading-snug">{line}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </details>
+            ))}
+          </div>
+
+          <div className="bg-[#081D3A]/40 border border-[#303744] rounded-xl p-6 sm:p-8 space-y-4">
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-[#C7A45A]">HOW ENGAGEMENTS WORK</div>
+            <ul className="space-y-3 text-xs text-slate-300 leading-relaxed">
+              <li><span className="text-white font-semibold">Month 1: Foundation Sprint.</span> Full pack fee. Diagnostics, strategy, brand, architecture and scoping work as listed in each package.</li>
+              <li><span className="text-white font-semibold">Month 2 onwards.</span> A monthly retainer within the range shown, set by the depth of ongoing work, delivering the monthly scope listed for each package.</li>
+              <li><span className="text-white font-semibold">Minimum engagement.</span> 6 months (Month 1 plus 5 monthly retainer months), then 30 days' notice. Month 1 fees are non-refundable.</li>
+              <li><span className="text-white font-semibold">Add-ons.</span> Any service outside the monthly scope, from the full 100-service catalog, is quoted separately.</li>
+              <li><span className="text-white font-semibold">Taxes.</span> All fees are exclusive of GST and any applicable taxes.</li>
+              <li><span className="text-white font-semibold">Third-party costs.</span> Ad spend, software licences, travel and shoot costs are billed to the client at actuals (see On-Site, Travel &amp; Shoot Terms below).</li>
+            </ul>
+            <p className="text-[11px] text-slate-500">Rates and scope are subject to a signed proposal.</p>
           </div>
         </div>
       </section>
@@ -381,7 +487,7 @@ export const PricingView: React.FC<PricingViewProps> = ({
                     <th className="py-3.5 px-4 w-28">SKU</th>
                     <th className="py-3.5 px-4">Service Offering</th>
                     <th className="py-3.5 px-4 w-36">Category</th>
-                    <th className="py-3.5 px-4 w-36 text-right">Standard Rate</th>
+                    <th className="py-3.5 px-4 w-36 text-right">Standard Rate (ex-GST)</th>
                     <th className="py-3.5 px-4 w-36 text-center">Custom Scope</th>
                   </tr>
                 </thead>
@@ -408,6 +514,11 @@ export const PricingView: React.FC<PricingViewProps> = ({
                           <div className="text-[11px] text-slate-400 mt-0.5">
                             {item.summary}
                           </div>
+                          {item.includedIn && (
+                            <div className="text-[10px] font-mono text-[#C7A45A]/80 mt-1">
+                              {item.includedIn === 'Add-on only' ? 'Add-on only' : `Included in: ${item.includedIn}`}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-slate-300">
                           <span className="px-2 py-0.5 rounded bg-[#08090C] border border-[#303744] text-[11px]">
@@ -483,6 +594,52 @@ export const PricingView: React.FC<PricingViewProps> = ({
               </div>
             </div>
           )}
+        </div>
+      </section>
+
+      {/* On-Site, Travel & Shoot Terms */}
+      <section className="py-20 border-b border-[#303744]/40" id="travel-terms">
+        <div className="max-w-5xl mx-auto px-6 space-y-8">
+          <div className="space-y-3">
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-[#C7A45A]">
+              ON-SITE, TRAVEL &amp; SHOOT TERMS
+            </div>
+            <h2 className="text-3xl font-extrabold text-white tracking-tight">Where we work on your premises.</h2>
+            <p className="text-slate-300 text-sm">
+              Where our team needs to work from your office or location, or where a project involves shoots, the
+              following costs are borne by the client and billed separately from package and monthly fees.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            {[
+              ['Travel', 'Flights or train fares (economy / AC-3 tier by default), local cabs, fuel, tolls and parking, including airport and station transfers.'],
+              ['Accommodation', 'Hotel stay for the team, in a business-class hotel with a pre-approved nightly cap, or accommodation arranged by the client.'],
+              ['Food & incidentals', 'Meals and daily allowance for each team member, as a fixed per-day amount or at actuals, as set out in the estimate.'],
+              ['International travel', 'Visa, travel insurance and any required vaccinations.'],
+              ['Shoot production', 'Location fees and permits (including drone and public-place permissions), models and talent, makeup, wardrobe and props, equipment rental beyond our standard kit, crew and gear transport, and set catering.'],
+              ['Third-party vendors', "Vendors booked on the client's behalf are charged at actuals, with a handling fee where quoted in the estimate."],
+              ['Our team’s time', 'On-site days are covered by the package or monthly fee up to the number of days stated in your proposal. Additional days are quoted separately.'],
+            ].map(([head, body]) => (
+              <div key={head} className="bg-[#171A20] border border-[#303744] rounded-lg p-5 space-y-1.5">
+                <div className="text-white font-semibold text-sm">{head}</div>
+                <div className="text-slate-400 leading-relaxed">{body}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-[#081D3A]/40 border border-[#303744] rounded-xl p-6 space-y-3">
+            <div className="text-xs font-mono uppercase tracking-[0.2em] text-[#C7A45A]">HOW IT WORKS</div>
+            <ol className="list-decimal list-inside space-y-2 text-xs text-slate-300 leading-relaxed">
+              <li>We share a written estimate for travel and shoot costs before anything is booked. Work begins only after you approve it in writing.</li>
+              <li>The approved estimate is paid in advance before bookings are made.</li>
+              <li>Actuals are reconciled after the visit with receipts. Any balance is settled within 7 days, and any excess advance is credited to your next invoice.</li>
+              <li>Bookings that are cancelled or rescheduled by the client (flights, hotels, permits, vendor deposits) are non-refundable and borne by the client.</li>
+              <li>Travel and shoot costs are billed separately and are not subject to discounts.</li>
+              <li>Client responsibilities: site access, working space, safe working conditions and a point of contact during visits.</li>
+              <li>GST applies to all fees and charges as per applicable law.</li>
+            </ol>
+          </div>
         </div>
       </section>
 
