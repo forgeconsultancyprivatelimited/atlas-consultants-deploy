@@ -674,9 +674,9 @@ function seedDefaultSettings(): void {
     },
     company_profile: {
       companyName: 'Atlas Consultants',
-      legalName: 'Atlas Strategic Advisory & Transformation Pvt Ltd',
-      gstNumber: '07AAACA1234F1Z5',
-      address: 'Level 14, One Horizon Center, DLF Phase 5, Gurugram, India',
+      legalName: 'Treton Groups and Ventures Private Limited – Branch Office',
+      gstNumber: '29AOEPP3518E1ZY',
+      address: '3rd Floor, A Wing, No. 1, Carlton Towers, HAL Old Airport Rd, HAL 2nd Stage, Kodihalli, Bengaluru, Karnataka – 560008',
       phone: '+91 98200 12345',
       email: 'contact@atlasconsultant.in',
     },
