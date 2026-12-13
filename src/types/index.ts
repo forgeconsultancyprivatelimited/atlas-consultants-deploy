@@ -18,16 +18,34 @@ export interface NavItem {
   label: string;
 }
 
+export interface PackageScopeService {
+  name: string;
+  sku: string;
+  description: string;
+}
+
+export interface PackageScopeBlock {
+  scope: string;
+  chooseOne?: boolean;
+  services: PackageScopeService[];
+}
+
 export interface PricingPackage {
   id: string;
   sku: string;
   name: string;
   tagline: string;
+  /** Month 1 Foundation Sprint fee, excluding GST */
   rateINR: number;
   rateFormatted: string;
+  /** Month 2 onwards monthly retainer range, e.g. "₹1,22,500 – ₹1,75,000" */
+  monthTwoRange?: string;
+  monthTwoNote?: string;
   recommendedFor: string;
   isPopular?: boolean;
   features: string[];
+  monthOneScope?: PackageScopeBlock[];
+  monthlyScope?: string[];
   deliverablesCount: string;
 }
 
@@ -39,6 +57,8 @@ export interface RateCardItem {
   rateINR: number;
   rateFormatted: string;
   summary: string;
+  /** Which packages include this service, or "Add-on only" */
+  includedIn?: string;
 }
 
 export interface CapabilityPillar {
