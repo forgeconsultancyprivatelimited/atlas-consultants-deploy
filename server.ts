@@ -8,6 +8,7 @@ import type { Request, Response } from 'express';
 import { initializeDatabase } from './server/db.js';
 import { registerApiRoutes } from './server/routes.js';
 import { processInvoiceReminders } from './server/emailService.js';
+import { processBookingReminders } from './server/bookingEmails.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,6 +76,9 @@ async function startServer() {
     process.env.APP_URL && !process.env.APP_URL.includes('MY_APP_URL')
       ? process.env.APP_URL.replace(/\/$/, '')
       : `http://localhost:${PORT}`;
+  setInterval(() => {
+    processBookingReminders().catch((err) => console.warn('[Booking reminders]:', err));
+  }, 5 * 60 * 1000);
   setInterval(() => {
     processInvoiceReminders(baseUrl).catch((err) => console.warn('[Reminder scheduler]:', err));
   }, 6 * 60 * 60 * 1000);
