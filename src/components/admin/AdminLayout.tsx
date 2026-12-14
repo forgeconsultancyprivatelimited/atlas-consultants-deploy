@@ -264,7 +264,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
             <div className="p-3 bg-[#08090C] rounded-lg border border-[#303744]/60 text-[11px] text-slate-400">
               <div className="text-white font-semibold flex items-center gap-1.5 mb-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Zero-Data Mode Active</span>
+                <span>Signed in</span>
               </div>
               <div className="font-mono text-[10px] text-slate-300 truncate">{user.email}</div>
               <div className="text-[10px] text-slate-400 mt-0.5 font-mono">Role: {user.role}</div>

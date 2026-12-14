@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { Clock, CreditCard, Mail, RefreshCw, RotateCcw, Send, ShieldCheck, X } from 'lucide-react';
+import { Clock, CreditCard, Mail, PenSquare, RefreshCw, RotateCcw, Send, ShieldCheck, X } from 'lucide-react';
+import { ComposeEmailPanel } from './ComposeEmailPanel';
 
 interface EmailTemplateRow {
   id: string;
@@ -55,7 +56,7 @@ export const EmailCenterView: React.FC = () => {
   const canEditRazorpay = hasPermission('settings:razorpay');
   const canEditReminders = hasPermission('settings:system');
 
-  const [tab, setTab] = useState<'logs' | 'templates' | 'gateway'>('logs');
+  const [tab, setTab] = useState<'compose' | 'logs' | 'templates' | 'gateway'>('compose');
   const [logs, setLogs] = useState<EmailLogRow[]>([]);
   const [templates, setTemplates] = useState<EmailTemplateRow[]>([]);
   const [settingsData, setSettingsData] = useState<SettingsPayload | null>(null);
@@ -214,6 +215,15 @@ export const EmailCenterView: React.FC = () => {
 
       <div className="flex items-center gap-2 p-1 bg-[#171A20] border border-[#303744] rounded-lg text-xs">
         <button
+          onClick={() => setTab('compose')}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg cursor-pointer ${
+            tab === 'compose' ? 'bg-[#123B73] text-white font-semibold' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <PenSquare size={13} />
+          <span>Compose Email</span>
+        </button>
+        <button
           onClick={() => setTab('logs')}
           className={`flex items-center gap-1.5 px-4 py-2 rounded-lg cursor-pointer ${
             tab === 'logs' ? 'bg-[#123B73] text-white font-semibold' : 'text-slate-400 hover:text-white'
@@ -241,6 +251,8 @@ export const EmailCenterView: React.FC = () => {
           <span>Razorpay Mode & SMTP Config</span>
         </button>
       </div>
+
+      {tab === 'compose' && <ComposeEmailPanel onSent={() => { /* logs refresh on next visit */ }} />}
 
       {tab === 'logs' && (
         <div className="bg-[#171A20] border border-[#303744] rounded-xl overflow-hidden">
