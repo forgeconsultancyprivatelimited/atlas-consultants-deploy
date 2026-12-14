@@ -14,39 +14,36 @@ import {
   Video,
 } from 'lucide-react';
 import { razorpayMethodOptions } from '../lib/razorpayConfig';
+import { COUNTRIES, buildTimezoneOptions, detectBrowserTimezone } from '../lib/worldData';
+import { DatePicker } from '../components/DatePicker';
 
 type SessionType = 'FOUNDER' | 'STANDARD';
 
 // Display only - the server sets the real amount that is charged.
 const GST_RATE = 0.18;
-const CONSULTATION_FEES: Record<SessionType, { label: string; blurb: string; baseINR: number }> = {
+const CONSULTATION_FEES: Record<SessionType, { label: string; blurb: string; baseINR: number; baseUSD: number }> = {
   FOUNDER: {
     label: 'Consultation with the Founder',
     blurb: 'A focused one-to-one strategy session directly with the founder.',
     baseINR: 15000,
+    baseUSD: 200,
   },
   STANDARD: {
     label: 'Normal Consulting',
     blurb: 'A discovery session with one of our senior consulting partners.',
     baseINR: 2500,
+    baseUSD: 50,
   },
 };
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 
 interface BookConsultationViewProps {
   onNavigate: (page: PageId) => void;
   onOpenContact?: (prefillNote?: string) => void;
 }
 
-const TIMEZONES = [
-  { label: 'India Standard Time (IST, GMT+5:30)', value: 'IST (GMT+5:30)', country: 'India' },
-  { label: 'US Eastern Time (EST, GMT-5)', value: 'EST (GMT-5)', country: 'USA' },
-  { label: 'US Pacific Time (PST, GMT-8)', value: 'PST (GMT-8)', country: 'USA' },
-  { label: 'United Kingdom (GMT / BST)', value: 'GMT/BST', country: 'UK' },
-  { label: 'UAE & Gulf Standard (GST, GMT+4)', value: 'GST (GMT+4)', country: 'UAE' },
-  { label: 'Canada Eastern (EST, GMT-5)', value: 'Canada EST', country: 'Canada' },
-  { label: 'Australian Eastern (AEST, GMT+10)', value: 'AEST (GMT+10)', country: 'Australia' },
-];
+const TIMEZONE_OPTIONS = buildTimezoneOptions();
 
 const TIME_SLOTS = [
   '10:00 AM',
@@ -66,7 +63,10 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState('India');
-  const [timezone, setTimezone] = useState(TIMEZONES[0].value);
+  const [timezone, setTimezone] = useState(() => {
+    const detected = detectBrowserTimezone();
+    return TIMEZONE_OPTIONS.some((t) => t.value === detected) ? detected : 'Asia/Kolkata';
+  });
   const [date, setDate] = useState(new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[1]);
   const [serviceInterested, setServiceInterested] = useState('Strategy & Growth Advisory');
@@ -77,8 +77,17 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
   const [isPaying, setIsPaying] = useState(false);
   const [payError, setPayError] = useState('');
   const [paidTotal, setPaidTotal] = useState(0);
+  const [paidCurrency, setPaidCurrency] = useState('INR');
   const [isBooked, setIsBooked] = useState(false);
   const [bookedMeetingCode, setBookedMeetingCode] = useState('');
+
+  // India: INR + 18% GST. Anywhere else: USD, no GST.
+  const isIndia = country === 'India';
+  const feeInfo = CONSULTATION_FEES[sessionType];
+  const baseFee = isIndia ? feeInfo.baseINR : feeInfo.baseUSD;
+  const gstFee = isIndia ? Math.round(baseFee * GST_RATE) : 0;
+  const totalFee = baseFee + gstFee;
+  const money = (n: number) => (isIndia ? inr(n) : usd(n));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,7 +178,8 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
               notes,
               status: 'Confirmed',
             });
-            setPaidTotal(order.breakdown.totalINR);
+            setPaidTotal(order.breakdown.total);
+            setPaidCurrency(order.breakdown.currency);
             setBookedMeetingCode(verified.bookingCode);
             setIsBooked(true);
           } catch (err: any) {
@@ -224,7 +234,7 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
             </div>
             <div className="flex justify-between text-slate-400">
               <span>Timezone:</span>
-              <span className="text-white">{timezone}</span>
+              <span className="text-white">{TIMEZONE_OPTIONS.find((t) => t.value === timezone)?.label || timezone}</span>
             </div>
             <div className="flex justify-between text-slate-400">
               <span>Format:</span>
@@ -236,7 +246,7 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
             </div>
             <div className="flex justify-between text-slate-400">
               <span>Amount paid (incl. GST):</span>
-              <span className="text-white">{inr(paidTotal)}</span>
+              <span className="text-white">{paidCurrency === 'INR' ? inr(paidTotal) : `${usd(paidTotal)} USD`}</span>
             </div>
             <div className="flex justify-between text-slate-400">
               <span>Participant:</span>
@@ -313,7 +323,7 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                         onChange={(e) => setTimezone(e.target.value)}
                         className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
                       >
-                        {TIMEZONES.map((tz) => (
+                        {TIMEZONE_OPTIONS.map((tz) => (
                           <option key={tz.value} value={tz.value}>
                             {tz.label}
                           </option>
@@ -323,14 +333,18 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
 
                     <div>
                       <label className="block text-slate-300 font-medium mb-1">Country of Operation *</label>
-                      <input
-                        type="text"
+                      <select
                         required
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
-                        placeholder="e.g. India, United States, United Kingdom, UAE"
                         className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
-                      />
+                      >
+                        {COUNTRIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>
@@ -345,13 +359,8 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-slate-300 font-medium mb-1">Target Date *</label>
-                      <input
-                        type="date"
-                        required
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
-                      />
+                      <DatePicker value={date} onChange={setDate} />
+                      <div className="text-[11px] text-slate-400 mt-1.5">Selected: <span className="text-white">{date}</span></div>
                     </div>
 
                     <div>
@@ -441,7 +450,7 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                       <label className="block text-slate-300 font-medium mb-1">Direct Phone / WhatsApp</label>
                       <input
                         type="tel"
-                        placeholder="+91 98200 12345 or +1 (555) 0192"
+                        placeholder="+91 63622 43524 or +1 (555) 0192"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2.5 text-white focus:border-[#C7A45A]"
@@ -482,6 +491,11 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                     <CreditCard size={14} className="text-[#C7A45A]" />
                     <span>04. Choose Session Type & Fee</span>
                   </div>
+                  <p className="text-[11px] text-slate-400 -mt-2">
+                    {isIndia
+                      ? 'Fees are in Indian rupees plus 18% GST.'
+                      : 'Clients outside India pay in US dollars. No GST applies.'}
+                  </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {(Object.keys(CONSULTATION_FEES) as SessionType[]).map((key) => {
@@ -501,7 +515,8 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                           <div className="text-white font-semibold text-sm">{info.label}</div>
                           <div className="text-slate-400 mt-1 leading-relaxed">{info.blurb}</div>
                           <div className="mt-3 text-[#C7A45A] font-mono font-bold text-base">
-                            {inr(info.baseINR)} <span className="text-slate-400 text-[11px] font-normal">+ 18% GST</span>
+                            {isIndia ? inr(info.baseINR) : usd(info.baseUSD)}{' '}
+                            <span className="text-slate-400 text-[11px] font-normal">{isIndia ? '+ 18% GST' : 'USD · no GST'}</span>
                           </div>
                         </button>
                       );
@@ -511,16 +526,16 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                   <div className="p-4 bg-[#08090C] border border-[#303744] rounded-lg font-mono space-y-1.5">
                     <div className="flex justify-between text-slate-400">
                       <span>Consultation fee</span>
-                      <span className="text-white">{inr(CONSULTATION_FEES[sessionType].baseINR)}</span>
+                      <span className="text-white">{money(baseFee)}</span>
                     </div>
                     <div className="flex justify-between text-slate-400">
-                      <span>GST (18%)</span>
-                      <span className="text-white">{inr(Math.round(CONSULTATION_FEES[sessionType].baseINR * GST_RATE))}</span>
+                      <span>{isIndia ? 'GST (18%)' : 'GST'}</span>
+                      <span className="text-white">{isIndia ? money(gstFee) : 'Not applicable'}</span>
                     </div>
                     <div className="flex justify-between pt-1.5 border-t border-[#303744] text-slate-200 font-bold">
                       <span>Total payable</span>
                       <span className="text-[#C7A45A]">
-                        {inr(CONSULTATION_FEES[sessionType].baseINR + Math.round(CONSULTATION_FEES[sessionType].baseINR * GST_RATE))}
+                        {money(totalFee)}{isIndia ? '' : ' USD'}
                       </span>
                     </div>
                   </div>
@@ -549,7 +564,7 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                         Opening secure payment...
                       </>
                     ) : (
-                      `Pay ${inr(CONSULTATION_FEES[sessionType].baseINR + Math.round(CONSULTATION_FEES[sessionType].baseINR * GST_RATE))} & Confirm Booking`
+                      `Pay ${money(totalFee)} & Confirm Booking`
                     )}
                   </button>
                 </div>
@@ -594,11 +609,11 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
                 </div>
                 <div>
                   <strong className="text-slate-300 block">India Strategic Practice:</strong>
-                  Nariman Point, Mumbai · LAT 18.9256° N
+                  Bangalore (HQ) · Chennai · Mumbai · Delhi · Pune · Kolkata
                 </div>
                 <div>
                   <strong className="text-slate-300 block">International Advisory:</strong>
-                  Financial District, New York · LAT 40.7128° N
+                  New York · Houston · Dallas
                 </div>
               </div>
             </div>

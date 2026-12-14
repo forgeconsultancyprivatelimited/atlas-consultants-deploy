@@ -3,6 +3,7 @@ import { PageId } from '../types';
 import { ContactForm } from '../components/ContactForm';
 import { AtlasSymbol } from '../components/AtlasLogo';
 import { Clock, Compass, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import { CONTACT_PHONE_DISPLAY } from '../lib/contactInfo';
 
 interface ContactViewProps {
   onNavigate: (page: PageId) => void;
@@ -80,7 +81,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
                     <div>
                       <div className="text-slate-400">Direct Advisory Line:</div>
                       <div className="text-white font-mono text-sm font-semibold mt-0.5">
-                        +1 (212) 555-0198
+                        {CONTACT_PHONE_DISPLAY}
                       </div>
                     </div>
                   </div>
@@ -101,24 +102,24 @@ export const ContactView: React.FC<ContactViewProps> = ({ onNavigate }) => {
               <div className="bg-[#171A20] border border-[#303744] rounded-xl p-8 space-y-4 text-xs text-slate-300">
                 <div className="flex items-center gap-2 text-[#C7A45A] font-mono uppercase tracking-wider text-[11px]">
                   <MapPin size={14} />
-                  <span>Practice Coordinates</span>
+                  <span>Practice Locations</span>
                 </div>
 
                 <div className="space-y-3">
                   <div className="p-3 bg-[#08090C] rounded border border-[#303744]/40 flex justify-between items-center">
                     <div>
-                      <div className="text-white font-semibold">New York Advisory</div>
-                      <div className="text-[11px] text-slate-400">Financial District, Manhattan</div>
+                      <div className="text-white font-semibold">Bangalore · Headquarters</div>
+                      <div className="text-[11px] text-slate-400">Carlton Towers, HAL Old Airport Rd, Kodihalli</div>
                     </div>
-                    <div className="font-mono text-[10px] text-slate-400">LAT 40.7128° N</div>
+                    <div className="font-mono text-[10px] text-slate-400">INDIA</div>
                   </div>
 
                   <div className="p-3 bg-[#08090C] rounded border border-[#303744]/40 flex justify-between items-center">
                     <div>
-                      <div className="text-white font-semibold">London Practice</div>
-                      <div className="text-[11px] text-slate-400">Mayfair, Westminster</div>
+                      <div className="text-white font-semibold">United States Advisory</div>
+                      <div className="text-[11px] text-slate-400">New York · Houston · Dallas</div>
                     </div>
-                    <div className="font-mono text-[10px] text-slate-400">LAT 51.5074° N</div>
+                    <div className="font-mono text-[10px] text-slate-400">USA</div>
                   </div>
                 </div>
 
