@@ -54,11 +54,11 @@ export function formatCurrency(amount: number, currency: CurrencyCode = 'INR'): 
 
 export const INITIAL_COMPANY_SETTINGS: CompanySettings = {
   companyName: 'Atlas Consultants',
-  legalName: 'Treton Groups and Ventures Private Limited',
+  legalName: 'Treton Groups and Ventures Private Limited – Branch Office',
   brandTagline: 'Strategy. Creativity. Transformation.',
   registeredAddress: '3rd Floor, A Wing, No. 1, Carlton Towers, HAL Old Airport Rd, HAL 2nd Stage, Kodihalli',
-  city: 'Bangalore, Karnataka',
-  country: 'Bengaluru (Karnataka High Court)',
+  city: 'Bengaluru, Karnataka – 560008',
+  country: 'India',
   contactEmail: 'contact@atlasconsultants.com',
   contactPhone: '+91 98200 12345',
   websiteUrl: 'https://atlasconsultants.com',
@@ -164,28 +164,6 @@ const CrmContext = createContext<CrmContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'atlas_consultants_crm_v2';
 
-// Settings saved in a browser by the earlier placeholder build still carry the old company details.
-// Replace those once, and keep GST fixed at 18%.
-const LEGACY_SETTINGS_MARKERS = ['Atlas Strategic Advisory', '07AAACA1234F1Z5', 'Gurugram', 'HDFC'];
-const COMPANY_IDENTITY_KEYS = [
-  'legalName', 'registeredAddress', 'city', 'country', 'gstNumber', 'panNumber',
-  'bankName', 'bankAccountNumber', 'bankIfscCode', 'bankSwiftBic', 'bankBeneficiary', 'bankBranch',
-] as const;
-function mergeSavedSettings(saved: any): CompanySettings {
-  const merged: any = { ...INITIAL_COMPANY_SETTINGS, ...saved };
-  let raw = '';
-  try {
-    raw = JSON.stringify(saved);
-  } catch {
-    raw = '';
-  }
-  if (LEGACY_SETTINGS_MARKERS.some((m) => raw.includes(m))) {
-    for (const key of COMPANY_IDENTITY_KEYS) merged[key] = (INITIAL_COMPANY_SETTINGS as any)[key];
-  }
-  merged.defaultTaxRate = 18;
-  return merged as CompanySettings;
-}
-
 export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [appMode, setAppMode] = useState<'website' | 'admin'>('website');
   const [currentRole, setCurrentRole] = useState<AdminRole>('Super Admin');
@@ -230,7 +208,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
         if (Array.isArray(parsed.auditLogs)) setAuditLogs(parsed.auditLogs);
         if (parsed.settings && typeof parsed.settings === 'object') {
-          setSettings(mergeSavedSettings(parsed.settings));
+          setSettings({ ...INITIAL_COMPANY_SETTINGS, ...parsed.settings });
         }
       }
     } catch (e) {
@@ -320,7 +298,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateSettings = (newSettings: Partial<CompanySettings>) => {
     setSettings((prev) => {
-      const updated = { ...prev, ...newSettings, defaultTaxRate: 18 }; // GST is fixed at 18%
+      const updated = { ...prev, ...newSettings };
       addAuditLog({
         actor: currentRole,
         action: 'Updated Settings',
@@ -983,7 +961,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
       if (Array.isArray(parsed.auditLogs)) setAuditLogs(parsed.auditLogs);
       if (parsed.settings && typeof parsed.settings === 'object') {
-        setSettings(mergeSavedSettings(parsed.settings));
+        setSettings({ ...INITIAL_COMPANY_SETTINGS, ...parsed.settings });
       }
       return true;
     } catch (e) {
