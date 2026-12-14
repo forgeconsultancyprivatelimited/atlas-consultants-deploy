@@ -16,6 +16,9 @@ export const COMPANY_PROFILE = {
   signatory: { forLine: 'For Atlas Consultants', entity: 'Treton Groups and Ventures Private Limited', name: 'Sarvesh Jeevan', title: 'CEO' },
 } as const;
 
+/** Set to true to print the company and client GSTIN on invoices. Currently hidden by request. */
+export const SHOW_GSTIN_ON_INVOICES = false;
+
 export const BANK_DETAILS = {
   accountHolder: 'SARVESH JEEVAN',
   accountNumber: '45188297616',
