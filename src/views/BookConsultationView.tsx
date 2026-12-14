@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Video,
 } from 'lucide-react';
+import { razorpayMethodOptions } from '../lib/razorpayConfig';
 
 type SessionType = 'FOUNDER' | 'STANDARD';
 
@@ -125,6 +126,7 @@ export const BookConsultationView: React.FC<BookConsultationViewProps> = ({ onNa
 
       // 3. Open checkout; confirm the booking only after the server verifies the payment.
       const rzp = new w.Razorpay({
+        ...razorpayMethodOptions(order.amount, order.currency),
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
