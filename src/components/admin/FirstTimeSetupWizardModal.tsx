@@ -42,7 +42,7 @@ export const FirstTimeSetupWizardModal: React.FC<FirstTimeSetupWizardModalProps>
     bankAccountNumber: settings.bankAccountNumber,
     bankIfscCode: settings.bankIfscCode,
     bankSwiftBic: settings.bankSwiftBic,
-    invitedExecutives: 'alistair.vance@atlasconsultants.com, david.chen@atlasconsultants.com',
+    invitedExecutives: 'sarvesh@atlasconsultant.in, ojaswi@atlasconsultant.in',
   });
 
   if (!isOpen) return null;
@@ -58,7 +58,7 @@ export const FirstTimeSetupWizardModal: React.FC<FirstTimeSetupWizardModalProps>
       defaultCurrency: formData.defaultCurrency as CurrencyCode,
       invoicePrefix: formData.invoicePrefix,
       gstNumber: formData.gstNumber,
-      defaultTaxRate: Number(formData.defaultTaxRate),
+      defaultTaxRate: 18,
       bankName: formData.bankName,
       bankAccountNumber: formData.bankAccountNumber,
       bankIfscCode: formData.bankIfscCode,
@@ -285,10 +285,13 @@ export const FirstTimeSetupWizardModal: React.FC<FirstTimeSetupWizardModalProps>
                   </label>
                   <input
                     type="number"
-                    value={formData.defaultTaxRate}
-                    onChange={(e) => setFormData({ ...formData, defaultTaxRate: Number(e.target.value) })}
-                    className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2 text-xs text-white"
+                    value={18}
+                    readOnly
+                    aria-readonly="true"
+                    title="GST is fixed at 18%"
+                    className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-3 py-2 text-xs text-slate-400 cursor-not-allowed"
                   />
+                  <p className="text-[10px] text-[#C7A45A] mt-1">GST is fixed at 18%.</p>
                   <p className="text-[10px] text-slate-400 mt-1">
                     Export of consulting services to international clients is automatically billed at 0% under LUT (Letter of Undertaking).
                   </p>

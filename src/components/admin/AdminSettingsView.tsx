@@ -345,10 +345,13 @@ export const AdminSettingsView: React.FC = () => {
               </label>
               <input
                 type="number"
-                value={formState.defaultTaxRate}
-                onChange={(e) => setFormState({ ...formState, defaultTaxRate: Number(e.target.value) })}
-                className="w-full bg-[#08090C] border border-[#303744] focus:border-[#C7A45A] rounded-lg px-4 py-2.5 text-xs text-white"
+                value={18}
+                readOnly
+                aria-readonly="true"
+                title="GST is fixed at 18%"
+                className="w-full bg-[#08090C] border border-[#303744] rounded-lg px-4 py-2.5 text-xs text-slate-400 cursor-not-allowed"
               />
+              <p className="text-[10px] text-[#C7A45A] mt-1">GST is fixed at 18%.</p>
             </div>
 
             <div>
