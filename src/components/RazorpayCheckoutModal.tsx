@@ -480,7 +480,7 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
                   type="tel"
                   value={payerPhone}
                   onChange={(e) => setPayerPhone(e.target.value)}
-                  placeholder="+91 98200 12345"
+                  placeholder="+91 63622 43524"
                   className="w-full bg-[#08090C] border border-[#303744] focus:border-[#C7A45A] rounded-lg px-3 py-2.5 text-xs text-white"
                 />
               </div>

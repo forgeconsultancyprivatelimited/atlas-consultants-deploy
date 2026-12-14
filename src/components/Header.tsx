@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { PageId } from '../types';
 import { AtlasLogo } from './AtlasLogo';
 import { Menu, X, MessageSquare, Lock } from 'lucide-react';
+import { WHATSAPP_URL, CONTACT_PHONE_DISPLAY } from '../lib/contactInfo';
 
 interface HeaderProps {
   currentPage: PageId;
@@ -75,11 +76,11 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Zone 3: Actions */}
         <div className="flex items-center gap-3 shrink-0">
           <a
-            href="https://wa.me/919820012345?text=Hello%20Atlas%20Consultants,%20I%20would%20like%20to%20discuss%20a%20strategic%20consulting%20mandate."
+            href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            title="Connect directly on WhatsApp (+91 98200 12345)"
+            title={`Connect directly on WhatsApp (${CONTACT_PHONE_DISPLAY})`}
           >
             <MessageSquare size={13} />
             <span className="font-semibold">WhatsApp</span>
@@ -167,7 +168,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="pt-4 border-t border-[#303744]/60 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-3">
                   <a
-                    href="https://wa.me/919820012345?text=Hello%20Atlas%20Consultants,%20I%20would%20like%20to%20discuss%20a%20strategic%20consulting%20mandate."
+                    href={WHATSAPP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 text-center py-2 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-lg font-semibold"

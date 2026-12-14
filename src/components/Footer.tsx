@@ -2,6 +2,7 @@ import React from 'react';
 import { PageId } from '../types';
 import { AtlasLogo } from './AtlasLogo';
 import { ArrowUpRight, Compass, ShieldCheck, Lock } from 'lucide-react';
+import { WHATSAPP_URL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_TEL } from '../lib/contactInfo';
 
 interface FooterProps {
   onNavigate: (page: PageId) => void;
@@ -167,7 +168,18 @@ export const Footer: React.FC<FooterProps> = ({
             <div className="space-y-2 text-sm">
               <p className="text-slate-300">Indian & International Engagements</p>
               <p className="text-white font-mono text-xs">enquiries@atlasconsultants.com</p>
-              <p className="text-slate-400 text-xs">+91 98200 12345 (Direct / WhatsApp)</p>
+              <p className="text-slate-300 text-xs">
+                <a href={`tel:${CONTACT_PHONE_TEL}`} className="hover:text-white transition-colors">{CONTACT_PHONE_DISPLAY}</a>
+                <span className="text-slate-500"> (Direct / WhatsApp)</span>
+              </p>
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
+              >
+                Chat on WhatsApp
+              </a>
             </div>
             <button
               onClick={onOpenContact}
@@ -182,7 +194,7 @@ export const Footer: React.FC<FooterProps> = ({
         <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex items-center gap-2">
             <ShieldCheck size={14} className="text-[#C7A45A]" />
-            <span>© {new Date().getFullYear()} Atlas Consultants. All rights reserved. Zero-Data baseline operating system.</span>
+            <span>© {new Date().getFullYear()} Atlas Consultants. All rights reserved.</span>
           </div>
 
           <div className="flex items-center gap-6">
@@ -195,9 +207,6 @@ export const Footer: React.FC<FooterProps> = ({
             <a href="/admin/login" className="hover:text-white transition-colors">Admin Login</a>
           </div>
 
-          <div className="text-slate-400 font-mono text-[11px]">
-            LAT 28.4595° N · LON 77.0266° E (NCR)
-          </div>
         </div>
       </div>
     </footer>

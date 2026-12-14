@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { AtlasLogo } from './AtlasLogo';
 import { ArrowRight, Compass, Mail, Phone } from 'lucide-react';
 import executiveHorizonImg from '../assets/images/atlas_executive_horizon_1795014769865.jpg';
+import { CONTACT_PHONE_DISPLAY, CONTACT_LOCATIONS_STRIP } from '../lib/contactInfo';
 
 interface FinalCtaSectionProps {
   onOpenContact: () => void;
@@ -71,10 +72,10 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({ onOpenContact 
           <span className="hidden sm:inline" aria-hidden="true">·</span>
           <div className="flex items-center gap-2">
             <Phone size={14} className="text-[#C7A45A]" />
-            <span>+1 (212) 555-0198</span>
+            <span>{CONTACT_PHONE_DISPLAY}</span>
           </div>
           <span className="hidden sm:inline" aria-hidden="true">·</span>
-          <span>NEW YORK · LONDON · GURUGRAM · GLOBAL</span>
+          <span>{CONTACT_LOCATIONS_STRIP}</span>
         </div>
       </motion.div>
     </section>

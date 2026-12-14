@@ -255,7 +255,7 @@ export const BrandGuidelinesModal: React.FC<BrandGuidelinesModalProps> = ({ isOp
                 </p>
                 <div className="text-sm text-slate-200 border-t border-[#303744] pt-3">
                   The quick brown fox jumps over the lazy dog.<br />
-                  LAT 40.7128° N · CONFIDENTIAL ADVISORY
+                  CONFIDENTIAL ADVISORY
                 </div>
               </div>
             </div>
