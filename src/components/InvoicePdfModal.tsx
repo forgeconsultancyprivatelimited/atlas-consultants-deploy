@@ -7,6 +7,7 @@ import {
   PAYMENT_CONDITIONS,
   PAYMENT_INTRO,
   PAYMENT_REFERENCE_NOTE,
+  SHOW_GSTIN_ON_INVOICES,
 } from '../lib/companyProfile';
 
 export interface PrintableInvoiceData {
@@ -129,7 +130,7 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({
               {COMPANY_PROFILE.addressLines.map((line) => (
                 <div key={line}>{line}</div>
               ))}
-              <div>GSTIN: {COMPANY_PROFILE.gstin}</div>
+              {SHOW_GSTIN_ON_INVOICES && <div>GSTIN: {COMPANY_PROFILE.gstin}</div>}
             </div>
           </div>
           <div className="text-right shrink-0">
@@ -147,7 +148,7 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({
               {invoice.companyName && <div>Attn: {invoice.clientName}</div>}
               {invoice.clientEmail && <div>{invoice.clientEmail}</div>}
               {invoice.clientAddress && <div className="whitespace-pre-line">{invoice.clientAddress}</div>}
-              {invoice.gstin && <div>GSTIN: {invoice.gstin}</div>}
+              {SHOW_GSTIN_ON_INVOICES && invoice.gstin && <div>GSTIN: {invoice.gstin}</div>}
             </div>
             <div className="text-right tabular-nums">
               <div>Date: {longDate(invoice.issueDate)}</div>
