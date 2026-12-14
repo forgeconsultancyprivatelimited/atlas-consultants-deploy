@@ -11,6 +11,7 @@ import {
   Database,
   DollarSign,
   Download,
+  History,
   ExternalLink,
   FileSpreadsheet,
   FileText,
@@ -95,6 +96,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     { id: 'reports', label: 'Financial Reports', icon: BarChart3, visible: hasPermission('payments:read') },
     { id: 'team', label: 'Team & Users (RBAC)', icon: UserCog, visible: hasPermission('team:read') },
     { id: 'emails', label: 'Emails & Razorpay Env', icon: Mail, visible: hasPermission('clients:read') },
+    { id: 'activity', label: 'Activity Log', icon: History, visible: hasPermission('audit:read') },
     { id: 'settings', label: 'Admin Settings', icon: Settings, visible: hasPermission('settings:system') },
   ];
 

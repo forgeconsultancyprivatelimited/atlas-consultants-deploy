@@ -11,6 +11,7 @@ import {
 import { useCrm, formatCurrency } from '../../context/CrmContext';
 import { CurrencyCode, Invoice } from '../../types/crm';
 import { apiFetch, ensureRazorpayScriptLoaded } from '../../lib/api';
+import { razorpayMethodOptions } from '../../lib/razorpayConfig';
 
 export interface PaymentCheckoutSuccess {
   orderId: string;
@@ -188,6 +189,7 @@ export const PaymentCheckout: React.FC<PaymentCheckoutProps> = ({
       setStatus('checkout_open');
 
       const rzp = new window.Razorpay({
+        ...razorpayMethodOptions(orderData.amount, orderData.currency),
         key: publicKeyId,
         amount: orderData.amount,
         currency: orderData.currency,

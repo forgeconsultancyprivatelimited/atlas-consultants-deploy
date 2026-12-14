@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useCrm, formatCurrency, convertToINR } from '../../context/CrmContext';
 import { InvoicePdfModal } from '../InvoicePdfModal';
+import { InvoiceEditModal } from './InvoiceEditModal';
+import { UPI_LIMIT_INR } from '../../lib/razorpayConfig';
 import { CurrencyCode, Expense, ExpenseCategory, Invoice, InvoiceStatus, PaymentRecord } from '../../types/crm';
 import {
   ArrowDownRight,
@@ -61,6 +63,7 @@ export const FinanceManagementView: React.FC = () => {
   const [razorpayInvoice, setRazorpayInvoice] = useState<Invoice | null>(null);
   const [serverPayments, setServerPayments] = useState<PaymentHistoryRow[]>([]);
   const [serverInvoices, setServerInvoices] = useState<any[]>([]);
+  const [invoiceBeingEdited, setInvoiceBeingEdited] = useState<any | null>(null);
   const [serverClients, setServerClients] = useState<any[]>([]);
   const [serverFeedback, setServerFeedback] = useState<string | null>(null);
 
@@ -285,6 +288,13 @@ export const FinanceManagementView: React.FC = () => {
 
   const handleRecordPaymentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      paymentForm.paymentMethod === 'UPI' &&
+      convertToINR(Number(paymentForm.amount), paymentForm.currency) >= UPI_LIMIT_INR
+    ) {
+      window.alert('UPI payments must be below ₹1,00,000. Record this one as Bank Transfer / RTGS or Credit Card instead.');
+      return;
+    }
     const inv = invoices.find((i) => i.invoiceNumber === paymentForm.invoiceNumber);
 
     recordPayment({
@@ -621,6 +631,15 @@ export const FinanceManagementView: React.FC = () => {
                         <td className="py-2.5 px-3 font-mono text-[11px]">{si.status}</td>
                         <td className="py-2.5 px-3 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            {!['PAID', 'REFUNDED', 'CANCELLED', 'VOID'].includes(String(si.status).toUpperCase()) && (
+                              <button
+                                type="button"
+                                onClick={() => setInvoiceBeingEdited(si)}
+                                className="px-2 py-1 text-[10px] bg-[#08090C] border border-[#C7A45A]/50 text-[#C7A45A] rounded cursor-pointer"
+                              >
+                                Edit / Discount
+                              </button>
+                            )}
                             {si.status !== 'PAID' && si.status !== 'REFUNDED' && (
                               <button
                                 type="button"
@@ -1246,6 +1265,18 @@ export const FinanceManagementView: React.FC = () => {
         }
         onClose={() => setSelectedInvoiceForPrint(null)}
       />
+
+      {invoiceBeingEdited && (
+        <InvoiceEditModal
+          invoice={invoiceBeingEdited}
+          onClose={() => setInvoiceBeingEdited(null)}
+          onSaved={() => {
+            setServerFeedback(`Invoice ${invoiceBeingEdited.invoice_number} updated and logged.`);
+            loadServerFinance();
+            setTimeout(() => setServerFeedback(null), 4000);
+          }}
+        />
+      )}
 
       {/* Razorpay Invoice Settlement Modal */}
       {razorpayInvoice && (
