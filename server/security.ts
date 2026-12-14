@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { NextFunction, Request, Response } from 'express';
 import { db, DbClient, DbUser, generateId, STAFF_ROLES, StaffRole, UserRole } from './db.js';
 
@@ -340,6 +341,10 @@ export function rateLimitAuth(maxAttempts = 15, windowMs = 60_000) {
   };
 }
 
+// Tracks whether a request already wrote its own named audit entry, so the catch-all
+// trail middleware only adds an entry for changes nobody logged explicitly.
+export const auditContext = new AsyncLocalStorage<{ logged: boolean }>();
+
 export function writeAuditLog(params: {
   actorUserId?: string | null;
   actorEmail: string;
@@ -349,6 +354,8 @@ export function writeAuditLog(params: {
   details: string;
   ipAddress?: string;
 }): void {
+  const ctx = auditContext.getStore();
+  if (ctx) ctx.logged = true;
   db.prepare(`
     INSERT INTO audit_logs (id, actor_user_id, actor_email, actor_role, action, module, details, ip_address, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

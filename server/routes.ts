@@ -4,6 +4,7 @@ import { db, DbClient, DbUser, generateId, hashPassword, STAFF_ROLES, StaffRole,
 import {
   AuthenticatedRequest,
   authenticateSession,
+  auditContext,
   clearSessionCookie,
   createAdminNotification,
   createSession,
@@ -60,6 +61,74 @@ function calcFinalPrice(base: number, discount: number): number {
 }
 
 export function registerApiRoutes(app: Express): void {
+
+  // =========================================================
+  // ACTIVITY TRAIL: every successful admin change is stored.
+  // Named audit entries (writeAuditLog) are written by the routes themselves; this catches the rest.
+  // =========================================================
+  const REDACT_KEYS = /pass|secret|token|key|hash|otp|signature|cvv|card/i;
+  const redact = (value: any, depth = 0): any => {
+    if (value === null || typeof value !== 'object' || depth > 3) return value;
+    if (Array.isArray(value)) return value.slice(0, 20).map((v) => redact(v, depth + 1));
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = REDACT_KEYS.test(k) ? '[hidden]' : redact(v, depth + 1);
+    return out;
+  };
+  app.use('/api/admin', (req: Request, res: Response, next) => {
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+      next();
+      return;
+    }
+    const store = { logged: false };
+    res.on('finish', () => {
+      try {
+        const user = (req as AuthenticatedRequest).authUser;
+        if (!user || store.logged || res.statusCode >= 400) return;
+        const path = req.originalUrl.split('?')[0];
+        const moduleName = (path.split('/')[3] || 'admin').replace(/-/g, ' ');
+        let body = '';
+        try {
+          body = JSON.stringify(redact(req.body ?? {})).slice(0, 1500);
+        } catch {
+          body = '';
+        }
+        writeAuditLog({
+          actorUserId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: `${req.method} ${path}`,
+          module: moduleName.charAt(0).toUpperCase() + moduleName.slice(1),
+          details: body && body !== '{}' ? `Changed fields: ${body}` : 'Change submitted',
+          ipAddress: req.ip || '',
+        });
+      } catch {
+        /* the trail must never break a request */
+      }
+    });
+    auditContext.run(store, () => next());
+  });
+
+  // Client-side CRM actions (leads, proposals, expenses, ...) report here so they are stored on the server too.
+  app.post('/api/admin/activity', requireStaff('dashboard:view'), rateLimitAuth(120, 60_000), (req: AuthenticatedRequest, res: Response) => {
+    const b = req.body ?? {};
+    const action = String(b.action || '').trim().slice(0, 120);
+    const moduleName = String(b.module || 'CRM').trim().slice(0, 60);
+    const details = String(b.details || '').trim().slice(0, 1500);
+    if (!action) {
+      res.status(400).json({ error: 'Action is required.' });
+      return;
+    }
+    writeAuditLog({
+      actorUserId: req.authUser!.id,
+      actorEmail: req.authUser!.email,
+      actorRole: req.authUser!.role,
+      action,
+      module: moduleName,
+      details,
+      ipAddress: req.ip || '',
+    });
+    res.status(201).json({ ok: true });
+  });
   // =========================================================
   // HEALTH & PUBLIC ENDPOINTS (Zero Secrets Exposed)
   // =========================================================
@@ -2169,6 +2238,111 @@ export function registerApiRoutes(app: Express): void {
     res.status(201).json({ invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(invId) });
   });
 
+  // Manual edit of an open invoice: discount (amount or %), due date and notes. Every change is stored with before/after.
+  app.patch('/api/admin/invoices/:id', requireStaff('invoices:write'), (req: AuthenticatedRequest, res: Response) => {
+    const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id) as any;
+    if (!inv) {
+      res.status(404).json({ error: 'Invoice not found.' });
+      return;
+    }
+    if (['PAID', 'CANCELLED', 'VOID', 'REFUNDED'].includes(String(inv.status).toUpperCase())) {
+      res.status(409).json({ error: `A ${String(inv.status).toLowerCase()} invoice cannot be edited.` });
+      return;
+    }
+
+    const { discount, discountType, reason, dueDate, notes } = req.body ?? {};
+    let items: any[] = [];
+    try {
+      items = JSON.parse(inv.items_json || '[]');
+    } catch {
+      items = [];
+    }
+    const itemsTotal = items.reduce((sum: number, it: any) => sum + Number(it.quantity || 1) * Number(it.unitPrice || 0), 0);
+    const subtotal = itemsTotal > 0 ? itemsTotal : Number(inv.subtotal || 0);
+    const oldDiscount = Number(inv.discount || 0);
+    const oldTotal = Number(inv.total_amount || 0);
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+
+    let newDiscount = oldDiscount;
+    const discountChanged = discount !== undefined && discount !== null && discount !== '';
+    if (discountChanged) {
+      const v = Number(discount);
+      if (!Number.isFinite(v) || v < 0) {
+        res.status(400).json({ error: 'Discount must be zero or more.' });
+        return;
+      }
+      if (String(discountType || 'AMOUNT').toUpperCase() === 'PERCENT') {
+        if (v > 100) {
+          res.status(400).json({ error: 'Discount percentage cannot exceed 100.' });
+          return;
+        }
+        newDiscount = round2((subtotal * v) / 100);
+      } else {
+        newDiscount = round2(v);
+      }
+      if (newDiscount > subtotal) {
+        res.status(400).json({ error: 'Discount cannot be more than the invoice subtotal.' });
+        return;
+      }
+      if (String(reason || '').trim().length < 3) {
+        res.status(400).json({ error: 'Please give a reason for changing the discount.' });
+        return;
+      }
+    }
+
+    // Keep the GST rate the invoice was issued with.
+    const oldTaxable = subtotal - oldDiscount;
+    const gstRate = oldTaxable > 0 ? Math.round(((Number(inv.gst_amount || 0) / oldTaxable) * 100) * 100) / 100 : 18;
+    const newTaxable = Math.max(0, subtotal - newDiscount);
+    const newGst = round2(newTaxable * (gstRate / 100));
+    const newTotal = round2(newTaxable + newGst);
+    const paid = Number(inv.paid_amount || 0);
+    if (newTotal < paid) {
+      res.status(400).json({ error: `The new total (${newTotal}) is below the amount already paid (${paid}).` });
+      return;
+    }
+
+    const newDue = dueDate ? String(dueDate).slice(0, 10) : inv.due_date;
+    const newNotes = notes !== undefined ? String(notes).slice(0, 2000) : inv.notes;
+    const newStatus = paid > 0 && paid >= newTotal ? 'PAID' : inv.status;
+    db.prepare(
+      'UPDATE invoices SET discount = ?, gst_amount = ?, total_amount = ?, due_date = ?, notes = ?, status = ?, updated_at = ? WHERE id = ?'
+    ).run(newDiscount, newGst, newTotal, newDue, newNotes, newStatus, new Date().toISOString(), inv.id);
+
+    const changes: string[] = [];
+    if (discountChanged) {
+      changes.push(`discount ${inv.currency} ${oldDiscount} -> ${newDiscount} (total ${oldTotal} -> ${newTotal})`);
+      changes.push(`reason: ${String(reason).trim()}`);
+    }
+    if (newDue !== inv.due_date) changes.push(`due date ${inv.due_date} -> ${newDue}`);
+    if (newNotes !== inv.notes) changes.push('notes edited');
+    if (changes.length === 0) {
+      res.json({ invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id), unchanged: true });
+      return;
+    }
+
+    writeAuditLog({
+      actorUserId: req.authUser!.id,
+      actorEmail: req.authUser!.email,
+      actorRole: req.authUser!.role,
+      action: discountChanged ? 'EDIT_INVOICE_DISCOUNT' : 'EDIT_INVOICE',
+      module: 'Invoices',
+      details: `${inv.invoice_number}: ${changes.join('; ')}`,
+      ipAddress: req.ip || '',
+    });
+    createAdminNotification({
+      eventType: 'INVOICE_EDITED',
+      title: `Invoice Edited — ${inv.invoice_number}`,
+      message: `${req.authUser!.email} changed ${inv.invoice_number}: ${changes.join('; ')}`,
+      clientId: inv.client_id,
+      clientName: inv.company_name,
+      relatedRecordType: 'invoice',
+      relatedRecordId: inv.id,
+    });
+
+    res.json({ invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id) });
+  });
+
   app.post('/api/admin/invoices/:id/remind', requireStaff('invoices:write'), async (req: AuthenticatedRequest, res: Response) => {
     const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id) as any;
     if (!inv) {
@@ -2524,8 +2698,25 @@ export function registerApiRoutes(app: Express): void {
     res.json({ ok: true });
   });
 
-  app.get('/api/admin/audit-logs', requireStaff('audit:read'), (_req: AuthenticatedRequest, res: Response) => {
-    res.json({ logs: db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all() });
+  app.get('/api/admin/audit-logs', requireStaff('audit:read'), (req: AuthenticatedRequest, res: Response) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
+    const where: string[] = [];
+    const args: any[] = [];
+    if (typeof req.query.module === 'string' && req.query.module) {
+      where.push('module = ?');
+      args.push(req.query.module);
+    }
+    if (typeof req.query.actor === 'string' && req.query.actor) {
+      where.push('actor_email = ?');
+      args.push(req.query.actor);
+    }
+    if (typeof req.query.q === 'string' && req.query.q.trim()) {
+      where.push('(action LIKE ? OR details LIKE ? OR actor_email LIKE ?)');
+      const like = `%${req.query.q.trim()}%`;
+      args.push(like, like, like);
+    }
+    const sql = `SELECT * FROM audit_logs ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT ?`;
+    res.json({ logs: db.prepare(sql).all(...args, limit) });
   });
 
   // =========================================================
