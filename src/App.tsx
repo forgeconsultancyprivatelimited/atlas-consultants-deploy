@@ -40,6 +40,7 @@ import { TermsPrivacyModal } from './components/TermsPrivacyModal';
 // Admin components
 import { AdminLayout } from './components/admin/AdminLayout';
 import { AdminDashboardOverview } from './components/admin/AdminDashboardOverview';
+import { ActivityLogView } from './components/admin/ActivityLogView';
 import { LeadManagementView } from './components/admin/LeadManagementView';
 import { ClientManagementView } from './components/admin/ClientManagementView';
 import { QuotationsAdminView } from './components/admin/QuotationsAdminView';
@@ -191,6 +192,7 @@ function AppContent() {
           {adminTab === 'reports' && <FinanceManagementView />}
           {adminTab === 'team' && <TeamUsersView />}
           {adminTab === 'emails' && <EmailCenterView />}
+          {adminTab === 'activity' && <ActivityLogView />}
           {adminTab === 'settings' && <AdminSettingsView />}
         </AdminLayout>
       );
@@ -245,6 +247,7 @@ function AppContent() {
         {adminTab === 'reports' && <FinanceManagementView />}
         {adminTab === 'team' && <TeamUsersView />}
         {adminTab === 'emails' && <EmailCenterView />}
+          {adminTab === 'activity' && <ActivityLogView />}
         {adminTab === 'settings' && <AdminSettingsView />}
       </AdminLayout>
     );
