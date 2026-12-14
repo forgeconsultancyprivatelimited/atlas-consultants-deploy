@@ -18,6 +18,9 @@ import {
   setSessionCookie,
   writeAuditLog,
 } from './security.js';
+import { sendHtmlEmail, escapeEmailHtml } from './emailService.js';
+import { sendBookingConfirmation } from './bookingEmails.js';
+import { isValidTimeZone, parseSlot, zonedTimeToUtcMs } from './timeUtils.js';
 import { getEmailConfig, processInvoiceReminders, retryEmailLog, sendTemplatedEmail } from './emailService.js';
 import {
   createRazorpayInstance,
@@ -210,9 +213,10 @@ export function registerApiRoutes(app: Express): void {
   // A booking becomes a lead only after Razorpay confirms payment.
   // =========================================================
   const CONSULTATION_GST_RATE = 0.18;
-  const CONSULTATION_TYPES: Record<string, { label: string; baseINR: number }> = {
-    FOUNDER: { label: 'Consultation with the Founder', baseINR: 15000 },
-    STANDARD: { label: 'Standard Consulting Session', baseINR: 2500 },
+  // India: INR + 18% GST. Outside India: USD, no GST (export of services).
+  const CONSULTATION_TYPES: Record<string, { label: string; baseINR: number; baseUSD: number }> = {
+    FOUNDER: { label: 'Consultation with the Founder', baseINR: 15000, baseUSD: 200 },
+    STANDARD: { label: 'Normal Consulting Session', baseINR: 2500, baseUSD: 50 },
   };
 
   db.exec(`
@@ -243,6 +247,17 @@ export function registerApiRoutes(app: Express): void {
     )
   `);
 
+  {
+    const cols = (db.prepare('PRAGMA table_info(consultation_bookings)').all() as Array<{ name: string }>).map((c) => c.name);
+    const addCol = (name: string, ddl: string) => {
+      if (!cols.includes(name)) db.exec(`ALTER TABLE consultation_bookings ADD COLUMN ${name} ${ddl}`);
+    };
+    addCol('currency', "TEXT NOT NULL DEFAULT 'INR'");
+    addCol('utc_start', 'INTEGER');
+    addCol('rem24_sent', 'INTEGER NOT NULL DEFAULT 0');
+    addCol('rem1_sent', 'INTEGER NOT NULL DEFAULT 0');
+  }
+
   const finalizeConsultationBooking = (orderId: string, paymentId: string): { bookingCode: string } | null => {
     const row = db.prepare('SELECT * FROM consultation_bookings WHERE order_id = ?').get(orderId) as any;
     if (!row) return null;
@@ -256,12 +271,12 @@ export function registerApiRoutes(app: Express): void {
     const notes =
       `CONSULTATION BOOKING (PAID - ${typeInfo?.label || row.session_type}): ` +
       `${row.booking_date} @ ${row.time_slot} (${row.timezone}). Format: ${row.meeting_format}. ` +
-      `Paid INR ${row.total_amount} (fee ${row.base_amount} + 18% GST ${row.gst_amount}). ` +
+      `Paid ${row.currency || 'INR'} ${row.total_amount} (fee ${row.base_amount}${row.gst_amount ? ` + 18% GST ${row.gst_amount}` : ', no GST'}). ` +
       `Booking ${row.booking_code}, Razorpay payment ${paymentId}. Agenda: ${row.agenda || 'None'}`;
 
     db.prepare(`
       INSERT INTO leads (id, lead_code, company_name, contact_person, email, phone, country, industry, interested_service, estimated_deal_value, currency, status, notes, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', 'New Lead', ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New Lead', ?, ?)
     `).run(
       leadId,
       leadCode,
@@ -273,6 +288,7 @@ export function registerApiRoutes(app: Express): void {
       'Consultation Inbound',
       row.focus_area || 'Advisory',
       row.total_amount,
+      row.currency || 'INR',
       notes,
       now
     );
@@ -285,17 +301,23 @@ export function registerApiRoutes(app: Express): void {
     createAdminNotification({
       eventType: 'NEW_LEAD',
       title: 'Paid Consultation Booked',
-      message: `${row.name} (${row.email}) paid INR ${row.total_amount} for ${typeInfo?.label || row.session_type} on ${row.booking_date} @ ${row.time_slot}.`,
+      message: `${row.name} (${row.email}) paid ${row.currency || 'INR'} ${row.total_amount} for ${typeInfo?.label || row.session_type} on ${row.booking_date} @ ${row.time_slot}.`,
       relatedRecordType: 'lead',
       relatedRecordId: leadId,
     });
+    // Confirmation and reminder emails (sent in the background; a mail problem never blocks the booking).
+    const fresh = db.prepare('SELECT * FROM consultation_bookings WHERE order_id = ?').get(orderId) as any;
+    if (fresh?.utc_start && fresh.utc_start - Date.now() < 24 * 60 * 60 * 1000) {
+      db.prepare('UPDATE consultation_bookings SET rem24_sent = 1 WHERE order_id = ?').run(orderId);
+    }
+    void sendBookingConfirmation(fresh).catch((err) => console.warn('[Booking email]', err));
     return { bookingCode: row.booking_code };
   };
 
   app.get('/api/public/consultation/fees', (_req: Request, res: Response) => {
     const fees = Object.entries(CONSULTATION_TYPES).map(([type, info]) => {
       const gst = Math.round(info.baseINR * CONSULTATION_GST_RATE);
-      return { type, label: info.label, baseINR: info.baseINR, gstINR: gst, totalINR: info.baseINR + gst };
+      return { type, label: info.label, baseINR: info.baseINR, gstINR: gst, totalINR: info.baseINR + gst, totalUSD: info.baseUSD };
     });
     res.json({ gstRatePercent: CONSULTATION_GST_RATE * 100, fees });
   });
@@ -323,14 +345,25 @@ export function registerApiRoutes(app: Express): void {
         return;
       }
 
-      const baseINR = typeInfo.baseINR;
-      const gstINR = Math.round(baseINR * CONSULTATION_GST_RATE);
-      const totalINR = baseINR + gstINR;
+      // Clients in India pay in INR plus 18% GST; everyone else pays in USD with no GST.
+      const isIndia = String(b.country || '').trim().toLowerCase() === 'india';
+      const currency = isIndia ? 'INR' : 'USD';
+      const baseAmount = isIndia ? typeInfo.baseINR : typeInfo.baseUSD;
+      const gstAmount = isIndia ? Math.round(baseAmount * CONSULTATION_GST_RATE) : 0;
+      const totalAmount = baseAmount + gstAmount;
       const bookingCode = `CNS-${crypto.randomInt(100000, 999999)}`;
 
+      const tz = isValidTimeZone(String(b.timezone || '')) ? String(b.timezone) : 'Asia/Kolkata';
+      const slot = parseSlot(timeSlot);
+      const utcStart = slot ? zonedTimeToUtcMs(bookingDate, slot.hour, slot.minute, tz) : null;
+      if (utcStart !== null && utcStart < Date.now()) {
+        res.status(400).json({ error: 'Please choose a date and time in the future.' });
+        return;
+      }
+
       const order = await rzpConn.client.orders.create({
-        amount: totalINR * 100,
-        currency: 'INR',
+        amount: totalAmount * 100,
+        currency,
         receipt: bookingCode,
         notes: {
           booking: bookingCode,
@@ -343,28 +376,30 @@ export function registerApiRoutes(app: Express): void {
 
       db.prepare(`
         INSERT INTO consultation_bookings
-          (id, booking_code, order_id, session_type, base_amount, gst_amount, total_amount, name, email, phone, company, country, timezone, booking_date, time_slot, meeting_format, focus_area, agenda, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+          (id, booking_code, order_id, session_type, base_amount, gst_amount, total_amount, name, email, phone, company, country, timezone, booking_date, time_slot, meeting_format, focus_area, agenda, status, created_at, currency, utc_start)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)
       `).run(
         generateId('cns'),
         bookingCode,
         order.id,
         String(b.sessionType),
-        baseINR,
-        gstINR,
-        totalINR,
+        baseAmount,
+        gstAmount,
+        totalAmount,
         name,
         email,
         String(b.phone || '').slice(0, 40),
         String(b.company || '').slice(0, 160),
         String(b.country || '').slice(0, 80),
-        String(b.timezone || '').slice(0, 80),
+        tz,
         bookingDate,
         timeSlot,
         String(b.meetingFormat || '').slice(0, 60),
         String(b.focusArea || '').slice(0, 120),
         String(b.agenda || '').slice(0, 2000),
-        new Date().toISOString()
+        new Date().toISOString(),
+        currency,
+        utcStart
       );
 
       res.status(200).json({
@@ -374,7 +409,7 @@ export function registerApiRoutes(app: Express): void {
         keyId: rzpConn.config.keyId,
         bookingCode,
         label: typeInfo.label,
-        breakdown: { baseINR, gstINR, totalINR },
+        breakdown: { base: baseAmount, gst: gstAmount, total: totalAmount, currency },
       });
     } catch (err: any) {
       const description = err?.error?.description || err?.message || 'Could not start payment.';
@@ -2599,6 +2634,75 @@ export function registerApiRoutes(app: Express): void {
       target.id
     );
     res.json({ template: db.prepare('SELECT * FROM email_templates WHERE id = ?').get(target.id) });
+  });
+
+  // =========================================================
+  // TEAM MAIL: staff write and send emails to clients from the admin panel.
+  // Replies go to the sender's own mailbox (Reply-To).
+  // =========================================================
+  app.get('/api/admin/email/contacts', requireStaff('clients:read'), (_req: AuthenticatedRequest, res: Response) => {
+    const clients = db
+      .prepare("SELECT id, company_name, contact_name, email FROM clients WHERE email IS NOT NULL AND email != '' ORDER BY company_name")
+      .all();
+    const team = db
+      .prepare("SELECT name, email, role FROM users WHERE role != 'CLIENT' AND status = 'ACTIVE' ORDER BY name")
+      .all();
+    res.json({ clients, team });
+  });
+
+  app.post('/api/admin/email/send', requireStaff('clients:write'), rateLimitAuth(30, 60_000), async (req: AuthenticatedRequest, res: Response) => {
+    const b = req.body ?? {};
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const to = String(b.to || '').split(/[,;]\s*/).map((e: string) => e.trim()).filter(Boolean);
+    const cc = String(b.cc || '').split(/[,;]\s*/).map((e: string) => e.trim()).filter(Boolean);
+    const subject = String(b.subject || '').trim().slice(0, 200);
+    const message = String(b.body || '').trim().slice(0, 20000);
+    if (to.length === 0 || to.length > 10 || !to.every((e: string) => emailRe.test(e)) || !cc.every((e: string) => emailRe.test(e))) {
+      res.status(400).json({ error: 'Enter between 1 and 10 valid recipient email addresses.' });
+      return;
+    }
+    if (!subject || !message) {
+      res.status(400).json({ error: 'A subject and a message are required.' });
+      return;
+    }
+
+    const user = req.authUser!;
+    const bodyHtml = message
+      .split(/\n{2,}/)
+      .map((para: string) => `<p style="margin:0 0 12px">${escapeEmailHtml(para).replace(/\n/g, '<br/>')}</p>`)
+      .join('');
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.55;color:#111">${bodyHtml}
+      <p style="margin:18px 0 0;color:#444">--<br/><strong>${escapeEmailHtml(user.name)}</strong><br/>Atlas Consultants<br/>+91 63622 43524</p></div>`;
+
+    const results = [];
+    for (const recipient of to) {
+      const client = db.prepare('SELECT id FROM clients WHERE lower(email) = lower(?)').get(recipient) as { id: string } | undefined;
+      results.push(
+        await sendHtmlEmail({
+          eventCode: 'STAFF_EMAIL',
+          recipient,
+          cc: cc.join(', '),
+          subject,
+          html,
+          replyTo: user.email,
+          fromName: user.name,
+          sentBy: user.email,
+          relatedClientId: client?.id || null,
+        })
+      );
+    }
+    writeAuditLog({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: 'SEND_EMAIL',
+      module: 'Email',
+      details: `To ${to.join(', ')}${cc.length ? ` (cc ${cc.join(', ')})` : ''}: "${subject}"`,
+      ipAddress: req.ip || '',
+    });
+    const sandbox = results.some((r) => r.status === 'SANDBOX');
+    const failed = results.filter((r) => r.status === 'FAILED');
+    res.json({ results, sandbox, failed: failed.length });
   });
 
   app.get('/api/admin/email-logs', requireStaff('clients:read'), (_req: AuthenticatedRequest, res: Response) => {

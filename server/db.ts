@@ -677,7 +677,7 @@ function seedDefaultSettings(): void {
       legalName: 'Treton Groups and Ventures Private Limited – Branch Office',
       gstNumber: '29AOEPP3518E1ZY',
       address: '3rd Floor, A Wing, No. 1, Carlton Towers, HAL Old Airport Rd, HAL 2nd Stage, Kodihalli, Bengaluru, Karnataka – 560008',
-      phone: '+91 98200 12345',
+      phone: '+91 63622 43524',
       email: 'contact@atlasconsultant.in',
     },
   };

@@ -58,12 +58,23 @@ export function getEmailConfig(): EmailConfig {
   };
 }
 
-async function deliverEmailTransport(to: string, subject: string, html: string): Promise<{ ok: boolean; error?: string }> {
+interface DeliveryOptions {
+  replyTo?: string;
+  fromName?: string;
+  cc?: string;
+}
+
+async function deliverEmailTransport(
+  to: string,
+  subject: string,
+  html: string,
+  opts: DeliveryOptions = {}
+): Promise<{ ok: boolean; error?: string; sandbox?: boolean }> {
   const cfg = getEmailConfig();
 
   if (cfg.provider !== 'smtp' || !cfg.smtpHost || !cfg.smtpUser || !cfg.smtpPass) {
     // Sandbox / Internal Mailer mode when external SMTP credentials are not supplied
-    return { ok: true };
+    return { ok: true, sandbox: true };
   }
 
   try {
@@ -76,9 +87,15 @@ async function deliverEmailTransport(to: string, subject: string, html: string):
         pass: cfg.smtpPass,
       },
     });
+    // "Sarvesh Jeevan via Atlas Consultants" <notifications@...> with replies going to the sender's own mailbox
+    const addressMatch = /<([^>]+)>/.exec(cfg.smtpFrom);
+    const fromAddress = addressMatch ? addressMatch[1] : cfg.smtpFrom;
+    const from = opts.fromName ? `"${opts.fromName.replace(/"/g, '')} via Atlas Consultants" <${fromAddress}>` : cfg.smtpFrom;
     await transporter.sendMail({
-      from: cfg.smtpFrom,
+      from,
       to,
+      cc: opts.cc || undefined,
+      replyTo: opts.replyTo || undefined,
       subject,
       html,
     });
@@ -86,6 +103,53 @@ async function deliverEmailTransport(to: string, subject: string, html: string):
   } catch (err: any) {
     return { ok: false, error: err?.message || 'SMTP transport error' };
   }
+}
+
+function ensureEmailLogColumns(): void {
+  const cols = db.prepare('PRAGMA table_info(email_logs)').all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === 'sent_by')) db.exec("ALTER TABLE email_logs ADD COLUMN sent_by TEXT DEFAULT ''");
+}
+
+/** Sends any HTML email (staff-composed mail, booking confirmations, reminders) and records it in the email log. */
+export async function sendHtmlEmail(params: {
+  eventCode: string;
+  recipient: string;
+  cc?: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+  fromName?: string;
+  sentBy?: string;
+  relatedClientId?: string | null;
+}): Promise<{ id: string; status: string; error?: string }> {
+  ensureEmailLogColumns();
+  const logId = generateId('eml');
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO email_logs (id, recipient, event_type, subject, body_preview, status, retry_count, related_client_id, created_at, sent_by)
+    VALUES (?, ?, ?, ?, ?, 'QUEUED', 0, ?, ?, ?)
+  `).run(logId, params.recipient, params.eventCode, params.subject, params.html, params.relatedClientId || null, now, params.sentBy || '');
+
+  const opts: DeliveryOptions = { replyTo: params.replyTo, fromName: params.fromName, cc: params.cc };
+  let result = await deliverEmailTransport(params.recipient, params.subject, params.html, opts);
+  if (!result.ok) result = await deliverEmailTransport(params.recipient, params.subject, params.html, opts);
+
+  if (result.ok) {
+    const status = result.sandbox ? 'SANDBOX' : 'SENT';
+    db.prepare('UPDATE email_logs SET status = ?, sent_at = ?, error = ? WHERE id = ?').run(
+      status,
+      now,
+      result.sandbox ? 'SMTP is not configured, so this email was recorded but not delivered.' : '',
+      logId
+    );
+    return { id: logId, status };
+  }
+  db.prepare("UPDATE email_logs SET status = 'FAILED', error = ?, retry_count = 2 WHERE id = ?").run(result.error || 'Delivery failed', logId);
+  return { id: logId, status: 'FAILED', error: result.error };
+}
+
+export function escapeEmailHtml(value: string): string {
+  return escapeHtml(value);
 }
 
 export async function sendTemplatedEmail(params: {
