@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { CurrencyCode } from '../types/crm';
 import { CURRENCY_SYMBOLS } from '../context/CrmContext';
+import { razorpayMethodOptions } from '../lib/razorpayConfig';
 
 export interface RazorpayVerifiedDetails {
   orderId: string;
@@ -179,6 +180,7 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
       setStatus('checkout_open');
 
       const rzp = new window.Razorpay({
+        ...razorpayMethodOptions(orderPayload.amount, orderPayload.currency),
         key: razorpayKeyId,
         amount: orderPayload.amount,
         currency: orderPayload.currency,
