@@ -14,6 +14,7 @@ import { MethodSection } from './components/MethodSection';
 import { CaseStudiesSection } from './components/CaseStudiesSection';
 import { PricingPreviewSection } from './components/PricingPreviewSection';
 import { FinalCtaSection } from './components/FinalCtaSection';
+import { CredentialsSection } from './components/CredentialsSection';
 
 // Public views
 import { PricingView } from './views/PricingView';
@@ -278,6 +279,7 @@ function AppContent() {
               onOpenContact={() => handleOpenContact()}
             />
             <MethodSection onNavigate={handleNavigate} />
+            <CredentialsSection />
             <CaseStudiesSection />
             <PricingPreviewSection
               onNavigate={handleNavigate}
