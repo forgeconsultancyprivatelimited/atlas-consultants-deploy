@@ -31,6 +31,7 @@ import { InvoicePdfModal, PrintableInvoiceData } from '../../components/InvoiceP
 import { PaymentCheckout, ServerCheckoutInvoice } from '../../components/admin/PaymentCheckout';
 import { PaymentHistoryTable } from '../../components/admin/PaymentHistoryTable';
 import { CurrencyCode } from '../../types/crm';
+import { razorpayMethodOptions } from '../../lib/razorpayConfig';
 
 export type ClientTab =
   | 'dashboard'
@@ -319,6 +320,7 @@ export const ClientPortalView: React.FC<ClientPortalViewProps> = ({ initialPath 
       const { order, invoice, razorpayOrder } = checkoutRes.data;
 
       const rzp = new window.Razorpay({
+        ...razorpayMethodOptions(razorpayOrder.amount, razorpayOrder.currency),
         key: razorpayOrder.key_id,
         amount: razorpayOrder.amount,
         currency: razorpayOrder.currency,
